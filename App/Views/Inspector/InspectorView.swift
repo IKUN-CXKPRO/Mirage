@@ -3,6 +3,14 @@ import SwiftUI
 
 enum InspectorTab: String, CaseIterable, Identifiable {
     case info = "Info", apps = "Apps", storage = "Storage", binding = "Binding"
+    var title: String {
+        switch self {
+        case .info: return "信息"
+        case .apps: return "应用"
+        case .storage: return "存储"
+        case .binding: return "配对"
+        }
+    }
     var id: String { rawValue }
 }
 
@@ -14,7 +22,7 @@ struct InspectorView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("", selection: $tab) {
-                ForEach(InspectorTab.allCases) { Text($0.rawValue).tag($0) }
+                ForEach(InspectorTab.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -84,7 +92,7 @@ struct InfoRow: View {
                     NSPasteboard.general.setString(value, forType: .string)
                 } label: { Image(systemName: "doc.on.doc").font(.caption) }
                 .buttonStyle(.borderless)
-                .help("Copy")
+                .help("复制")
             }
         }
         .padding(.vertical, 9)
@@ -106,9 +114,9 @@ private struct InfoTab: View {
         VStack(alignment: .leading, spacing: 0) {
             InspectorSection {
                 HStack {
-                    Text("Name")
+                    Text("名称")
                     Spacer()
-                    TextField("Name", text: $name)
+                    TextField("名称", text: $name)
                         .textFieldStyle(.plain)
                         .multilineTextAlignment(.trailing)
                         .foregroundStyle(.secondary)
@@ -119,41 +127,41 @@ private struct InfoTab: View {
                         }
                 }
                 .padding(.vertical, 9)
-                InfoRow(label: "Model", value: profile?.name ?? device.profileID)
-                InfoRow(label: "OS", value: fw.map { "HyperOS \($0.version)" } ?? "Missing firmware")
+                InfoRow(label: "型号", value: profile?.name ?? device.profileID)
+                InfoRow(label: "OS", value: fw.map { "HyperOS \($0.version)" } ?? "固件缺失")
             }
             InspectorSection {
-                InfoRow(label: "Product", value: fw?.product ?? "")
-                InfoRow(label: "Chip", value: profile?.chip.uppercased() ?? "")
-                InfoRow(label: "Display", value: profile.map { "\($0.screen.width) × \($0.screen.height)\($0.screen.shape == .circle ? " round" : "")" } ?? "")
-                InfoRow(label: "Storage", value: profile?.storage.kindTitle ?? "")
-                InfoRow(label: "Device ID", value: device.identity.did, mono: true, copyable: true)
-                InfoRow(label: "Serial Number", value: device.identity.serial, mono: true, copyable: true)
-                InfoRow(label: "Bluetooth", value: device.identity.bluetoothAddress, mono: true, copyable: true)
-                InfoRow(label: "Identifier", value: device.id.uuidString, mono: true, copyable: true)
+                InfoRow(label: "机型", value: fw?.product ?? "")
+                InfoRow(label: "芯片", value: profile?.chip.uppercased() ?? "")
+                InfoRow(label: "显示", value: profile.map { "\($0.screen.width) × \($0.screen.height)\($0.screen.shape == .circle ? " round" : "")" } ?? "")
+                InfoRow(label: "存储", value: profile?.storage.kindTitle ?? "")
+                InfoRow(label: "设备 ID", value: device.identity.did, mono: true, copyable: true)
+                InfoRow(label: "序列号", value: device.identity.serial, mono: true, copyable: true)
+                InfoRow(label: "蓝牙", value: device.identity.bluetoothAddress, mono: true, copyable: true)
+                InfoRow(label: "标识符", value: device.id.uuidString, mono: true, copyable: true)
             }
-            InspectorSection(title: "Runtime") {
-                InfoRow(label: "State", value: session.state.title)
-                if let pid = session.pid { InfoRow(label: "QEMU Process", value: "\(pid)", mono: true) }
+            InspectorSection(title: "运行环境") {
+                InfoRow(label: "状态", value: session.state.title)
+                if let pid = session.pid { InfoRow(label: "QEMU 进程", value: "\(pid)", mono: true) }
                 if let port = session.bluetoothPort {
-                    InfoRow(label: "Bluetooth Bridge", value: "127.0.0.1:\(port)", mono: true, copyable: true)
+                    InfoRow(label: "蓝牙桥接", value: "127.0.0.1:\(port)", mono: true, copyable: true)
                 }
                 InfoRow(label: "Shell", value: shellText(session.shell))
-                InfoRow(label: "Battery", value: batteryText(session))
-                InfoRow(label: "Last Booted", value: device.lastBootedAt.map(Format.relative) ?? "Never")
-                InfoRow(label: "Created", value: Format.date(device.createdAt))
+                InfoRow(label: "电池", value: batteryText(session))
+                InfoRow(label: "最近启动", value: device.lastBootedAt.map(Format.relative) ?? "从未")
+                InfoRow(label: "创建时间", value: Format.date(device.createdAt))
             }
             if let fw, let profile {
                 FirmwareSwitcher(device: device, profile: profile, current: fw)
             }
             HStack {
-                Button("Show in Finder") {
+                Button("在访达中显示") {
                     NSWorkspace.shared.activateFileViewerSelecting([model.library.deviceDirectory(device.id)])
                 }
                 Spacer()
-                Button("Duplicate") { model.duplicateDevice(device.id) }
+                Button("复制设备") { model.duplicateDevice(device.id) }
                     .disabled(session.state.isActive)
-                Button("Delete…", role: .destructive) { confirmDelete = true }
+                Button("删除…", role: .destructive) { confirmDelete = true }
                     .disabled(session.state.isActive)
             }
             .controlSize(.small)
@@ -161,25 +169,25 @@ private struct InfoTab: View {
         }
         .onAppear { name = device.name }
         .onChange(of: device.id) { name = device.name }
-        .confirmationDialog("Delete “\(device.name)”?", isPresented: $confirmDelete) {
-            Button("Delete Device", role: .destructive) { model.deleteDevice(device.id) }
+        .confirmationDialog("删除“\(device.name)”？", isPresented: $confirmDelete) {
+            Button("删除设备", role: .destructive) { model.deleteDevice(device.id) }
         } message: {
-            Text("Its storage images, logs and companion pairing data are moved out of the library and deleted.")
+            Text("将删除设备存储镜像、日志和伴侣配对数据。")
         }
     }
 
     private func batteryText(_ session: DeviceSession) -> String {
         let b = session.battery ?? device.options.battery ?? BatteryState()
-        return "\(b.level)%\(b.charging ? ", charging" : "")"
+        return "\(b.level)%\(b.charging ? "，充电中" : "")"
     }
 
     private func shellText(_ s: DeviceSession.ShellStatus) -> String {
         switch s {
-        case .disabled: return device.options.shell ? "Starts at boot" : "Off"
-        case .injecting: return "Starting…"
-        case .ready(let pid): return "NSH (task \(pid))"
-        case .failed(let m): return "Failed: \(m)"
-        case .unavailable: return "Unavailable"
+        case .disabled: return device.options.shell ? "启动时启用" : "关闭"
+        case .injecting: return "正在启动…"
+        case .ready(let pid): return "NSH（任务 \(pid)）"
+        case .failed(let m): return "失败：\(m)"
+        case .unavailable: return "不可用"
         }
     }
 }
@@ -193,12 +201,12 @@ private struct FirmwareSwitcher: View {
 
     var body: some View {
         let others = model.firmwares.filter { profile.runs($0) && $0.id != current.id }
-        InspectorSection(title: "Firmware") {
-            InfoRow(label: "Installed", value: current.id, mono: true)
+        InspectorSection(title: "固件") {
+            InfoRow(label: "已安装", value: current.id, mono: true)
             HStack {
-                Menu("Install Other Version") {
+                Menu("安装其他版本") {
                     if others.isEmpty {
-                        Text("No other firmware for \(profile.name) in the library")
+                        Text("资料库中没有 \(profile.name) 的其他固件")
                     }
                     ForEach(others) { fw in
                         Button("\(fw.marketingName) \(fw.version)") { target = fw }
@@ -210,10 +218,10 @@ private struct FirmwareSwitcher: View {
             .padding(.vertical, 8)
             .disabled(model.state(of: device.id).isActive || model.deviceJobs[device.id] != nil)
         }
-        .confirmationDialog("Install \(target?.version ?? "")?", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }), presenting: target) { fw in
-            Button("Install \(fw.version)") { model.switchFirmware(device.id, to: fw) }
+        .confirmationDialog("安装 \(target?.version ?? "")？", isPresented: Binding(get: { target != nil }, set: { if !$0 { target = nil } }), presenting: target) { fw in
+            Button("安装 \(fw.version)") { model.switchFirmware(device.id, to: fw) }
         } message: { _ in
-            Text("The firmware partitions are rewritten in place; user data survives when the new images fit the existing layout.")
+            Text("原地重写固件分区；若新镜像适合现有分区布局，则保留用户数据。")
         }
     }
 }
@@ -245,13 +253,13 @@ private struct StorageTab: View {
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                Button("Browse Files…") { openWindow(id: "files", value: device.id) }
-                Text(active ? "Opens the running device's file tree through its shell."
-                     : "Opens /data and the romfs partitions straight from the storage images.")
+                Button("浏览文件…") { openWindow(id: "files", value: device.id) }
+                Text(active ? "通过 Shell 打开运行中设备的文件树。"
+                     : "直接从存储镜像打开 /data 和 romfs 分区。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(.top, 10)
-            InspectorSection(title: "Images") {
+            InspectorSection(title: "镜像") {
                 ForEach(images) { img in
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
@@ -263,9 +271,9 @@ private struct StorageTab: View {
                                     Image(systemName: "magnifyingglass.circle")
                                 }
                                 .buttonStyle(.borderless)
-                                .help("Show in Finder")
+                                .help("在访达中显示")
                             } else {
-                                Text("Missing").foregroundStyle(.orange)
+                                Text("缺失").foregroundStyle(.orange)
                             }
                         }
                         Text(img.role.detail + (img.allocated < img.size && img.exists ? " · \(Format.bytes(img.allocated)) on disk (sparse)" : ""))
@@ -276,12 +284,12 @@ private struct StorageTab: View {
             }
             if let fwID = device.storage.contentFirmwareID {
                 InspectorSection {
-                    InfoRow(label: "Content From", value: fwID, mono: true)
-                    InfoRow(label: "Built", value: device.storage.builtAt.map(Format.relative) ?? "—")
+                    InfoRow(label: "内容来源", value: fwID, mono: true)
+                    InfoRow(label: "构建时间", value: device.storage.builtAt.map(Format.relative) ?? "—")
                 }
             }
             if !partitions.isEmpty {
-                InspectorSection(title: "eMMC Partitions") {
+                InspectorSection(title: "eMMC 分区") {
                     ForEach(partitions, id: \.name) { p in
                         HStack {
                             Text(p.name).font(.callout.monospaced())
@@ -292,7 +300,7 @@ private struct StorageTab: View {
                     }
                 }
             }
-            InspectorSection(title: "Factory Data (/misc/factory.prop)") {
+            InspectorSection(title: "出厂数据（/misc/factory.prop）") {
                 if let factoryError {
                     Text(factoryError).font(.caption).foregroundStyle(.secondary).padding(.vertical, 8)
                 }
@@ -306,18 +314,18 @@ private struct StorageTab: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Button("Erase All Content and Settings…") { confirmErase = true }
+                Button("抹掉所有内容和设置…") { confirmErase = true }
                     .disabled(active || model.deviceJobs[device.id] != nil)
-                Text("Rebuilds every image from the firmware. The device keeps its identity and binding keys.")
+                Text("从固件重新构建全部镜像，保留设备身份和配对密钥。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(.top, 14)
         }
         .task(id: "\(device.id)\(device.storage.builtAt?.timeIntervalSince1970 ?? 0)\(active)") { load() }
-        .confirmationDialog("Erase “\(device.name)”?", isPresented: $confirmErase) {
-            Button("Erase", role: .destructive) { model.eraseDevice(device.id) }
+        .confirmationDialog("抹掉“\(device.name)”？", isPresented: $confirmErase) {
+            Button("抹掉", role: .destructive) { model.eraseDevice(device.id) }
         } message: {
-            Text("All data on the device is lost: /data, settings, installed watchfaces and apps.")
+            Text("设备上的全部数据将丢失，包括 /data、设置、表盘和应用。")
         }
     }
 

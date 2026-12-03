@@ -18,18 +18,18 @@ struct MirageApp: App {
         .defaultSize(width: 1240, height: 820)
         .commands { MirageCommands(model: model) }
 
-        Window("Firmware Archives", id: "archives") {
+        Window("固件归档", id: "archives") {
             ArchiveWindow().environment(model)
         }
         .defaultSize(width: 980, height: 640)
         .keyboardShortcut("a", modifiers: [.command, .shift])
 
-        Window("Device Profiles", id: "profiles") {
+        Window("设备配置", id: "profiles") {
             ProfilesWindow().environment(model)
         }
         .defaultSize(width: 980, height: 700)
 
-        WindowGroup("Console", id: "console", for: UUID.self) { $id in
+        WindowGroup("控制台", id: "console", for: UUID.self) { $id in
             if let id, let d = model.device(id) {
                 ConsolePane(device: d, poppedOut: true)
                     .environment(model)
@@ -39,7 +39,7 @@ struct MirageApp: App {
         }
         .defaultSize(width: 900, height: 520)
 
-        WindowGroup("Files", id: "files", for: UUID.self) { $id in
+        WindowGroup("文件", id: "files", for: UUID.self) { $id in
             if let id, let d = model.device(id) {
                 FilesWindow(device: d)
                     .environment(model)
@@ -64,11 +64,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let running = MainActor.assumeIsolated { model.runningCount }
         guard running > 0 else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = running == 1 ? "A device is running" : "\(running) devices are running"
-        alert.informativeText = "Shut them down before quitting? Devices left running keep going in the background, and Mirage reattaches to them next time."
-        alert.addButton(withTitle: "Shut Down and Quit")
-        alert.addButton(withTitle: "Keep Running")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = running == 1 ? "有设备正在运行" : "\(running) devices are running"
+        alert.informativeText = "是否在退出前关闭设备？保留的设备会在后台运行，Mirage 下次启动时会重新连接。"
+        alert.addButton(withTitle: "关机并退出")
+        alert.addButton(withTitle: "保持运行")
+        alert.addButton(withTitle: "取消")
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             Task { @MainActor in
@@ -97,23 +97,23 @@ struct MirageCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Device…") { model.newDevice() }.keyboardShortcut("n")
-            Button("Import Firmware Package…") { importPackage() }.keyboardShortcut("i", modifiers: [.command, .shift])
+            Button("新建设备…") { model.newDevice() }.keyboardShortcut("n")
+            Button("导入固件包…") { importPackage() }.keyboardShortcut("i", modifiers: [.command, .shift])
         }
-        CommandMenu("Device") {
+        CommandMenu("设备") {
             let id = model.selection
             let session = id.map { model.session($0) }
             let active = session?.state.isActive ?? false
-            Button(active ? "Shut Down" : "Boot") {
+            Button(active ? "关机" : "启动") {
                 guard let id else { return }
                 active ? model.shutdown(id) : model.boot(id)
             }
             .keyboardShortcut("b", modifiers: [.command, .shift])
             .disabled(id == nil)
-            Button("Restart") { if let id { model.restart(id) } }
+            Button("重新启动") { if let id { model.restart(id) } }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!active)
-            Button(session?.state == .paused ? "Resume" : "Pause") {
+            Button(session?.state == .paused ? "继续运行" : "暂停") {
                 guard let session else { return }
                 Task { session.state == .paused ? await session.resume() : await session.pause() }
             }
@@ -122,28 +122,28 @@ struct MirageCommands: Commands {
             Divider()
             if let id, let profile = model.device(id).flatMap({ model.profile($0.profileID) }) {
                 ForEach(profile.buttons) { b in
-                    Button("Press \(b.title)") { Task { await session?.press(b.qcode) } }
+                    Button("按下 \(b.title)") { Task { await session?.press(b.qcode) } }
                         .disabled(session?.state != .running)
                 }
                 if !profile.buttons.isEmpty { Divider() }
             }
-            Button("Show Console") { hub?.showConsole.wrappedValue.toggle() }
+            Button("显示控制台") { hub?.showConsole.wrappedValue.toggle() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
-            Button("Show Files") { if let id { openWindow(id: "files", value: id) } }
+            Button("显示文件") { if let id { openWindow(id: "files", value: id) } }
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .disabled(id == nil)
-            Button("Zoom to Fit") {
+            Button("缩放以适应窗口") {
                 if hub?.workspace.wrappedValue == true { model.workspace.fitAll() } else { hub?.zoom.wrappedValue = .fit }
             }
                 .keyboardShortcut("0")
-            Button("Pixel Accurate") { hub?.zoom.wrappedValue = .scale(1 / (NSScreen.main?.backingScaleFactor ?? 2)) }
+            Button("像素精确显示") { hub?.zoom.wrappedValue = .scale(1 / (NSScreen.main?.backingScaleFactor ?? 2)) }
                 .keyboardShortcut("1")
             Divider()
-            Button("Erase All Content and Settings…") { if let id { model.eraseDevice(id) } }
+            Button("抹掉所有内容和设置…") { if let id { model.eraseDevice(id) } }
                 .disabled(id == nil || active)
         }
-        CommandMenu("Workspace") {
-            Button(hub?.workspace.wrappedValue == true ? "Show Selected Device" : "Show Workspace") {
+        CommandMenu("工作区") {
+            Button(hub?.workspace.wrappedValue == true ? "显示选中设备" : "显示工作区") {
                 hub?.workspace.wrappedValue.toggle()
             }
             .keyboardShortcut("e", modifiers: [.command, .shift])
@@ -158,8 +158,8 @@ struct MirageCommands: Commands {
             WorkspaceArrangeItems(model: model, shortcuts: true)
         }
         CommandGroup(after: .windowArrangement) {
-            Button("Firmware Archives") { openWindow(id: "archives") }
-            Button("Device Profiles") { openWindow(id: "profiles") }
+            Button("固件归档") { openWindow(id: "archives") }
+            Button("设备配置") { openWindow(id: "profiles") }
         }
     }
 
@@ -168,7 +168,7 @@ struct MirageCommands: Commands {
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
         panel.allowsMultipleSelection = true
-        panel.message = "Choose official full OTA packages (.zip / .bin) or unpacked folders"
+        panel.message = "选择完整 OTA 固件包（.zip / .bin）或已解包文件夹"
         if panel.runModal() == .OK {
             for url in panel.urls { model.importFirmware(at: url) }
         }

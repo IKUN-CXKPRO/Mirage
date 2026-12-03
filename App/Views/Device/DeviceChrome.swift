@@ -171,7 +171,7 @@ struct HardwareButtonColumn: View {
 
     var body: some View {
         VStack(spacing: max(8, 12 * scale)) {
-            Text("BUTTONS")
+            Text("按键")
                 .font(.system(size: max(8, 9 * scale), weight: .bold, design: .rounded))
                 .foregroundStyle(.secondary.opacity(0.7))
                 .tracking(1.4)
@@ -296,7 +296,7 @@ struct HardwareButtonView: View {
 
     private var shortcutHint: String? {
         switch button.qcode {
-        case "home": return "Home"
+        case "home": return "主页"
         case "pgdn": return "PgDn"
         case "pgup": return "PgUp"
         default: return nil

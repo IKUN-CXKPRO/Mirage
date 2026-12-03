@@ -26,12 +26,12 @@ public final class DeviceSession {
 
         public var title: String {
             switch self {
-            case .stopped: return "Shut Down"
-            case .launching: return "Starting"
-            case .injectingShell: return "Booting"
-            case .running: return "Booted"
-            case .paused: return "Paused"
-            case .stopping: return "Shutting Down"
+            case .stopped: return "已关机"
+            case .launching: return "正在启动"
+            case .injectingShell: return "正在引导"
+            case .running: return "运行中"
+            case .paused: return "已暂停"
+            case .stopping: return "正在关机"
             }
         }
     }

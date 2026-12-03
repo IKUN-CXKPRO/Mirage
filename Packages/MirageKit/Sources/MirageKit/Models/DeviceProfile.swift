@@ -30,7 +30,7 @@ public struct DeviceProfile: Codable, Identifiable, Hashable, Sendable {
     public enum Family: String, Codable, Sendable, CaseIterable {
         case band, watch
 
-        public var title: String { self == .band ? "Band" : "Watch" }
+        public var title: String { self == .band ? "手环" : "手表" }
     }
 
     public struct Screen: Codable, Hashable, Sendable {
@@ -144,7 +144,7 @@ public struct StorageLayout: Codable, Hashable, Sendable {
     public var kindTitle: String {
         if nand != nil { return "SPI NAND" }
         if emmc != nil { return "eMMC" }
-        return "NOR only"
+        return "仅 NOR"
     }
 }
 
@@ -152,7 +152,7 @@ public struct FactoryPartition: Codable, Hashable, Sendable {
     public enum Flash: String, Codable, Sendable, CaseIterable {
         case mainNOR, sensorNOR
 
-        public var title: String { self == .mainNOR ? "Boot NOR" : "Sensor NOR" }
+        public var title: String { self == .mainNOR ? "启动 NOR" : "传感器 NOR" }
     }
 
     public var flash: Flash

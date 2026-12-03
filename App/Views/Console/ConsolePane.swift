@@ -15,6 +15,13 @@ struct ConsolePane: View {
 
     enum Tab: String, CaseIterable, Identifiable {
         case shell = "Shell", boot = "Console Log", qemu = "QEMU Log"
+        var title: String {
+            switch self {
+            case .shell: return "Shell"
+            case .boot: return "控制台日志"
+            case .qemu: return "QEMU 日志"
+            }
+        }
         var id: String { rawValue }
     }
 
@@ -23,7 +30,7 @@ struct ConsolePane: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Picker("", selection: $tab) {
-                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -32,18 +39,18 @@ struct ConsolePane: View {
                 Spacer()
                 if tab == .shell {
                     Button { terminal.clear() } label: { Image(systemName: "trash") }
-                        .help("Clear")
+                        .help("清空")
                     Button { terminal.copyAll() } label: { Image(systemName: "doc.on.doc") }
-                        .help("Copy All")
+                        .help("复制全部")
                     Toggle(isOn: $showCommands) { Image(systemName: "sidebar.right") }
                         .toggleStyle(.button)
-                        .help("Commands")
+                        .help("命令")
                 }
                 if !poppedOut {
                     Button { openWindow(id: "console", value: device.id) } label: {
                         Image(systemName: "macwindow.on.rectangle")
                     }
-                    .help("Open in Separate Window")
+                    .help("在独立窗口中打开")
                 }
             }
             .buttonStyle(.borderless)
@@ -81,11 +88,11 @@ private struct ShellBadge: View {
     var body: some View {
         let (text, color): (String, SwiftUI.Color) = {
             switch session.shell {
-            case .ready(let pid): return ("NSH · task \(pid)", .green)
-            case .injecting: return ("Starting shell…", .orange)
-            case .failed: return ("Shell unavailable", .red)
-            case .unavailable: return (session.state.isActive ? "Shell unavailable" : "Not running", .secondary)
-            case .disabled: return ("Shell off", .secondary)
+            case .ready(let pid): return ("NSH · 任务 \(pid)", .green)
+            case .injecting: return ("正在启动 Shell…", .orange)
+            case .failed: return ("Shell 不可用", .red)
+            case .unavailable: return (session.state.isActive ? "Shell 不可用" : "未运行", .secondary)
+            case .disabled: return ("Shell 已关闭", .secondary)
             }
         }()
         HStack(spacing: 5) {
@@ -206,7 +213,7 @@ private struct CommandBar: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "chevron.right").foregroundStyle(.green).font(.caption.weight(.bold))
-            TextField("Run an NSH command", text: $text)
+            TextField("运行 NSH 命令", text: $text)
                 .textFieldStyle(.plain)
                 .font(.system(.body, design: .monospaced))
                 .onSubmit(run)
@@ -215,7 +222,7 @@ private struct CommandBar: View {
                 .onKeyPress(.tab) { complete(); return .handled }
                 .disabled(!ready)
             if !text.isEmpty {
-                Button("Run", action: run).buttonStyle(.borderless).keyboardShortcut(.return, modifiers: [.command])
+                Button("运行", action: run).buttonStyle(.borderless).keyboardShortcut(.return, modifiers: [.command])
             }
         }
         .padding(.horizontal, 10)
@@ -296,13 +303,13 @@ private struct CommandPalette: View {
     static let common: [(String, String, String)] = [
         ("ps", "list.bullet.rectangle", "Tasks"),
         ("free", "memorychip", "Memory"),
-        ("df -h", "internaldrive", "File systems"),
-        ("uptime", "clock", "Uptime"),
-        ("uname -a", "info.circle", "Version"),
-        ("ls /data", "folder", "List /data"),
+        ("df -h", "internaldrive", "文件系统"),
+        ("uptime", "clock", "运行时间"),
+        ("uname -a", "info.circle", "版本"),
+        ("ls /data", "folder", "列出 /data"),
         ("mount", "externaldrive.connected.to.line.below", "Mounts"),
         ("ifconfig", "network", "Network"),
-        ("dmesg", "text.alignleft", "Kernel log"),
+        ("dmesg", "text.alignleft", "内核日志"),
         ("getprop", "list.dash", "Properties"),
     ]
 
@@ -310,7 +317,7 @@ private struct CommandPalette: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(.caption)
-                TextField("Filter commands…", text: $filter)
+                TextField("筛选命令…", text: $filter)
                     .textFieldStyle(.plain)
                     .font(.caption)
                 if !filter.isEmpty {
@@ -327,7 +334,7 @@ private struct CommandPalette: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("COMMON")
+                    Text("常用")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -355,12 +362,12 @@ private struct CommandPalette: View {
                     Divider().padding(.vertical, 4)
 
                     HStack {
-                        Text("BUILTINS")
+                        Text("内置配置")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.secondary)
                         Spacer()
                         if builtins.isEmpty {
-                            Button("Load") { Task { builtins = await BuiltinCatalog.shared.load(for: session) } }
+                            Button("加载") { Task { builtins = await BuiltinCatalog.shared.load(for: session) } }
                                 .buttonStyle(.borderless)
                                 .font(.caption2)
                         }
@@ -402,7 +409,7 @@ struct LogFileView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                Text(text.isEmpty ? "No output yet." : text)
+                Text(text.isEmpty ? "暂无输出。" : text)
                     .font(.system(size: 11, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -413,12 +420,12 @@ struct LogFileView: View {
             .foregroundStyle(SwiftUI.Color(white: 0.85))
             .overlay(alignment: .topTrailing) {
                 HStack {
-                    Toggle("Follow", isOn: $follow).toggleStyle(.checkbox).font(.caption)
+                    Toggle("跟随输出", isOn: $follow).toggleStyle(.checkbox).font(.caption)
                     Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: {
                         Image(systemName: "folder")
                     }
                     .buttonStyle(.borderless)
-                    .help("Show in Finder")
+                    .help("在访达中显示")
                 }
                 .padding(6)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))

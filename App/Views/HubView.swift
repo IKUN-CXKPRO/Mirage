@@ -36,17 +36,17 @@ struct HubView: View {
             .toolbar {
                 ToolbarSpacer(.flexible, placement: .primaryAction)
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button { showSettings = true } label: { Label("Device Settings", systemImage: "slider.horizontal.3") }
+                    Button { showSettings = true } label: { Label("设备设置", systemImage: "slider.horizontal.3") }
                         .disabled(model.selection == nil)
-                    Button { showConsole.toggle() } label: { Label("Console", systemImage: "doc.text") }
+                    Button { showConsole.toggle() } label: { Label("控制台", systemImage: "doc.text") }
                         .disabled(model.selection == nil)
-                        .help("Toggle NSH Console")
+                        .help("切换 NSH 控制台")
                     Button { if let id = model.selection { openWindow(id: "files", value: id) } } label: {
-                        Label("Files", systemImage: "folder")
+                        Label("文件", systemImage: "folder")
                     }
                     .disabled(model.selection == nil)
-                    .help("Browse the device's files")
-                    Button { showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.right") }
+                    .help("浏览设备文件")
+                    Button { showInspector.toggle() } label: { Label("检查器", systemImage: "sidebar.right") }
                 }
             }
         }
@@ -75,7 +75,7 @@ struct HubView: View {
                 }
             }
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-            .navigationTitle("Workspace")
+            .navigationTitle("工作区")
             .navigationSubtitle(workspaceSubtitle)
             .toolbar {
                 ToolbarItem(placement: .navigation) { ViewModePicker(workspace: $workspaceMode) }
@@ -106,12 +106,12 @@ struct HubView: View {
             .background(Color(nsColor: .underPageBackgroundColor).opacity(0.35))
         } else {
             ContentUnavailableView {
-                Label("No Devices", systemImage: "applewatch.slash")
+                Label("暂无设备", systemImage: "applewatch.slash")
             } description: {
-                Text("Create a device from an official firmware package.")
+                Text("从官方固件包创建虚拟设备。")
             } actions: {
-                Button("New Device…") { model.newDevice() }
-                Button("Browse Firmware Archives…") { openWindow(id: "archives") }
+                Button("新建设备…") { model.newDevice() }
+                Button("浏览固件归档…") { openWindow(id: "archives") }
             }
         }
     }
@@ -122,7 +122,7 @@ private extension HubView {
         let ws = model.workspace
         let running = ws.tiles.filter { model.state(of: $0.id).isActive }.count
         let n = ws.tiles.count
-        return n == 0 ? "" : "\(n) device\(n == 1 ? "" : "s") · \(running) running"
+        return n == 0 ? "" : "\(n) 台设备 · \(running) 台运行中"
     }
 }
 
@@ -177,54 +177,54 @@ private struct DeviceToolbar: ToolbarContent {
                     } label: {
                         Label(button.title, systemImage: button.symbol)
                     }
-                    .help("Press \(button.title)")
+                    .help("按下 \(button.title)")
                     .disabled(session.state != .running)
                 }
             }
             BatteryToolbarButton(device: device)
-            Button { screenshot(session) } label: { Label("Screenshot", systemImage: "camera") }
-                .help("Save Screenshot")
+            Button { screenshot(session) } label: { Label("截图", systemImage: "camera") }
+                .help("保存截图")
                 .disabled(!active)
             Button {
                 showConsole.toggle()
             } label: {
-                Label("Console", systemImage: "terminal")
+                Label("控制台", systemImage: "terminal")
             }
-            .help("Toggle NSH Console")
+            .help("切换 NSH 控制台")
         }
 
         ToolbarSpacer(.fixed)
         ToolbarItemGroup {
             if active {
-                Button { model.shutdown(device.id) } label: { Label("Shut Down", systemImage: "stop.fill") }
-                    .help("Shut Down")
+                Button { model.shutdown(device.id) } label: { Label("关机", systemImage: "stop.fill") }
+                    .help("关机")
                     .disabled(session.state == .stopping)
             } else {
-                Button { model.boot(device.id) } label: { Label("Boot", systemImage: "play.fill") }
-                    .help("Boot")
+                Button { model.boot(device.id) } label: { Label("启动", systemImage: "play.fill") }
+                    .help("启动")
                     .disabled(model.deviceJobs[device.id] != nil)
             }
             Menu {
-                Button("Restart") { model.restart(device.id) }.disabled(!active)
+                Button("重新启动") { model.restart(device.id) }.disabled(!active)
                 if session.state == .paused {
-                    Button("Resume") { Task { await session.resume() } }
+                    Button("继续运行") { Task { await session.resume() } }
                 } else {
-                    Button("Pause") { Task { await session.pause() } }.disabled(session.state != .running)
+                    Button("暂停") { Task { await session.pause() } }.disabled(session.state != .running)
                 }
-                Button("Force Quit") { session.forceQuit() }.disabled(!active)
+                Button("强制退出") { session.forceQuit() }.disabled(!active)
                 Divider()
-                Button("Copy QEMU Command Line") {
+                Button("复制 QEMU 命令行") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(session.commandLine ?? "", forType: .string)
                 }
                 .disabled(session.commandLine == nil)
-                Button("Show Logs in Finder") {
+                Button("在访达中显示日志") {
                     NSWorkspace.shared.activateFileViewerSelecting([model.library.paths(for: device).logs])
                 }
                 Divider()
-                Button("Erase All Content and Settings…") { model.eraseDevice(device.id) }.disabled(active)
+                Button("抹掉所有内容和设置…") { model.eraseDevice(device.id) }.disabled(active)
             } label: {
-                Label("More", systemImage: "ellipsis")
+                Label("更多", systemImage: "ellipsis")
             }
         }
 
@@ -240,7 +240,7 @@ private struct DeviceToolbar: ToolbarContent {
             try png.write(to: url)
             NSSound(named: "Grab")?.play()
         } catch {
-            model.report(error, "Couldn’t save the screenshot")
+            model.report(error, "无法保存截图")
         }
     }
 }
@@ -264,11 +264,11 @@ struct DeviceSidebar: View {
         let idle = shown.filter { !model.state(of: $0.id).isActive }
         List(selection: $model.selection) {
             if !running.isEmpty {
-                Section("Running") {
+                Section("运行中") {
                     ForEach(running) { DeviceRow(device: $0).tag($0.id) }
                 }
             }
-            Section("Available") {
+            Section("可用设备") {
                 ForEach(idle) { DeviceRow(device: $0).tag($0.id) }
             }
         }
@@ -276,34 +276,34 @@ struct DeviceSidebar: View {
         .contextMenu(forSelectionType: UUID.self) { ids in
             if let id = ids.first, let d = model.device(id) {
                 let active = model.state(of: id).isActive
-                Button(active ? "Shut Down" : "Boot") { active ? model.shutdown(id) : model.boot(id) }
-                Button(model.workspace.contains(id) ? "Remove from Workspace" : "Show in Workspace") {
+                Button(active ? "关机" : "启动") { active ? model.shutdown(id) : model.boot(id) }
+                Button(model.workspace.contains(id) ? "从工作区移除" : "在工作区显示") {
                     model.workspace.toggle(id)
                 }
-                Button("Duplicate") { model.duplicateDevice(id) }.disabled(active)
-                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.library.deviceDirectory(d.id)]) }
+                Button("复制设备") { model.duplicateDevice(id) }.disabled(active)
+                Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([model.library.deviceDirectory(d.id)]) }
                 Divider()
-                Button("Delete", role: .destructive) { model.deleteDevice(id) }.disabled(active)
+                Button("删除", role: .destructive) { model.deleteDevice(id) }.disabled(active)
             }
         } primaryAction: { ids in
             if let id = ids.first, !model.state(of: id).isActive { model.boot(id) }
         }
         .toolbar {
             ToolbarItemGroup {
-                Button { model.newDevice() } label: { Label("New Device", systemImage: "plus") }
-                    .help("New Device")
+                Button { model.newDevice() } label: { Label("新建设备", systemImage: "plus") }
+                    .help("新建设备")
                 Menu {
-                    Picker("Show", selection: $family) {
-                        Text("All Devices").tag("all")
-                        Text("Bands").tag(DeviceProfile.Family.band.rawValue)
-                        Text("Watches").tag(DeviceProfile.Family.watch.rawValue)
+                    Picker("显示", selection: $family) {
+                        Text("所有设备").tag("all")
+                        Text("手环").tag(DeviceProfile.Family.band.rawValue)
+                        Text("手表").tag(DeviceProfile.Family.watch.rawValue)
                     }
                     .pickerStyle(.inline)
                     Divider()
-                    Button("Firmware Archives…") { openWindow(id: "archives") }
-                    Button("Device Profiles…") { openWindow(id: "profiles") }
+                    Button("固件归档…") { openWindow(id: "archives") }
+                    Button("设备配置…") { openWindow(id: "profiles") }
                 } label: {
-                    Label("Filter", systemImage: "line.3.horizontal.decrease")
+                    Label("筛选", systemImage: "line.3.horizontal.decrease")
                 }
             }
         }
@@ -353,30 +353,30 @@ struct DeviceSettingsSheet: View {
             Form {
                 Section {
                     Toggle(isOn: $options.shell) {
-                        Text("NuttX shell on the console")
-                        Text("Starts the firmware’s own `sh` builtin at boot through the gdbstub, like a debug probe. The firmware is not modified.")
+                        Text("在控制台启用 NuttX Shell")
+                        Text("启动时通过 gdbstub 启用固件内置的 sh，不修改固件。")
                     }
                     Toggle(isOn: $options.bluetoothBridge) {
-                        Text("Bluetooth bridge")
-                        Text("Serves the band’s radio as a standard HCI controller over TCP, for companion apps.")
+                        Text("蓝牙桥接")
+                        Text("通过 TCP 将手环蓝牙作为标准 HCI 控制器提供给伴侣应用。")
                     }
                     if options.bluetoothBridge {
-                        TextField("Port", text: $port, prompt: Text("Automatic"))
-                            .help("Leave empty to pick a free port at every boot.")
+                        TextField("端口", text: $port, prompt: Text("自动"))
+                            .help("留空可在每次启动时自动分配空闲端口。")
                     }
-                } header: { Text("Boot") }
+                } header: { Text("启动") }
                 Section {
-                    TextField("Log items (-d)", text: $options.debugLog, prompt: Text("e.g. guest_errors,unimp"))
-                    TextField("Trace events (-trace)", text: $traces, prompt: Text("e.g. bes_btss_*, one per line"), axis: .vertical)
+                    TextField("日志项目（-d）", text: $options.debugLog, prompt: Text("例如 guest_errors,unimp"))
+                    TextField("跟踪事件（-trace）", text: $traces, prompt: Text("例如 bes_btss_*，每行一项"), axis: .vertical)
                         .lineLimit(2...4)
-                    TextField("Extra QEMU arguments", text: $extra, prompt: Text("one argument per line"), axis: .vertical)
+                    TextField("额外 QEMU 参数", text: $extra, prompt: Text("每行一个参数"), axis: .vertical)
                         .lineLimit(2...6)
                         .font(.body.monospaced())
-                } header: { Text("Debugging") } footer: {
-                    Text("Applied at the next boot. Logs go to the device’s Logs folder.").font(.caption).foregroundStyle(.secondary)
+                } header: { Text("调试") } footer: {
+                    Text("下次启动时生效。日志保存在设备的 Logs 文件夹中。").font(.caption).foregroundStyle(.secondary)
                 }
                 if let cmd = session.commandLine {
-                    Section("Last Command Line") {
+                    Section("最近一次命令行") {
                         Text(cmd).font(.caption.monospaced()).textSelection(.enabled).lineLimit(8)
                     }
                 }
@@ -384,8 +384,8 @@ struct DeviceSettingsSheet: View {
             .formStyle(.grouped)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") {
+                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("保存") {
                     var d = device
                     var o = options
                     o.extraArguments = extra.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

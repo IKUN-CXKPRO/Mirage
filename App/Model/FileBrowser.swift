@@ -123,7 +123,7 @@ final class FileBrowser {
             guard let shell else { throw MirageError.process("The device is not running") }
             return shell
         case .volume(let v):
-            guard let device, let profile = model.profile(device.profileID) else { throw MirageError.notFound("No profile") }
+            guard let device, let profile = model.profile(device.profileID) else { throw MirageError.notFound("无配置") }
             guard !model.session(deviceID).state.isActive else {
                 throw MirageError.invalid("Shut the device down to open its storage images")
             }

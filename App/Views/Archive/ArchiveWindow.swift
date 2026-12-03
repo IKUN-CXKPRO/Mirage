@@ -18,10 +18,10 @@ struct ArchiveWindow: View {
         let archive = model.archive
         NavigationSplitView {
             List(selection: $selection) {
-                Section("Library") {
+                Section("资料库") {
                     Label {
                         HStack {
-                            Text("Installed Firmware")
+                            Text("已安装固件")
                             Spacer()
                             Text("\(model.firmwares.count)").foregroundStyle(.secondary).monospacedDigit()
                         }
@@ -35,7 +35,7 @@ struct ArchiveWindow: View {
                     }
                 } header: {
                     HStack {
-                        Text("MiWear Firmware Archives")
+                        Text("MiWear 固件归档")
                         Spacer()
                         if archive.loading { ProgressView().controlSize(.mini) }
                     }
@@ -45,11 +45,11 @@ struct ArchiveWindow: View {
             .navigationSplitViewColumnWidth(min: 240, ideal: 280)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Toggle("Emulatable devices only", isOn: $emulatableOnly).toggleStyle(.checkbox)
+                    Toggle("仅显示可模拟的设备", isOn: $emulatableOnly).toggleStyle(.checkbox)
                     if let e = archive.error {
                         Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).lineLimit(3)
                     } else if let t = archive.fetchedAt {
-                        Text("Updated \(Format.relative(t))").foregroundStyle(.secondary)
+                        Text("更新于 \(Format.relative(t))").foregroundStyle(.secondary)
                     }
                 }
                 .font(.caption)
@@ -66,9 +66,9 @@ struct ArchiveWindow: View {
         }
         .toolbar {
             ToolbarItem {
-                Button { archive.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                Button { archive.refresh() } label: { Label("刷新", systemImage: "arrow.clockwise") }
                     .disabled(archive.loading)
-                    .help("Fetch releases from GitHub")
+                    .help("从 GitHub 获取发行版本")
             }
         }
         .onAppear { archive.refreshIfStale() }
@@ -99,7 +99,7 @@ private struct ProductRow: View {
             }
             Spacer()
             if emulatable {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).help("Mirage can emulate this device")
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).help("Mirage 支持模拟此设备")
             }
         }
     }
@@ -125,14 +125,14 @@ private struct ProductDetail: View {
                             Label("Runs on the \(profile.name) profile (\(profile.chip))", systemImage: "checkmark.seal.fill")
                                 .font(.callout).foregroundStyle(.green)
                         } else {
-                            Label("No device profile emulates this product yet", systemImage: "info.circle")
+                            Label("尚无支持此机型的设备配置", systemImage: "info.circle")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
                     }
                 }
                 .padding(.vertical, 8)
             }
-            Section("Releases") {
+            Section("发行版本") {
                 ForEach(releases) { r in
                     ReleaseRow(release: r, emulatable: emulatable)
                 }
@@ -155,45 +155,45 @@ private struct ReleaseRow: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("HyperOS \(release.version)").font(.headline)
-                    Text("\(Format.date(release.publishedAt)) · \(asset.map { Format.bytes($0.size) } ?? "no full package") · \(release.assets.count) package\(release.assets.count == 1 ? "" : "s")")
+                    Text("\(Format.date(release.publishedAt)) · \(asset.map { Format.bytes($0.size) } ?? "无完整固件包") · \(release.assets.count) package\(release.assets.count == 1 ? "" : "s")")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if let asset {
                     if let fw = archive.installed(asset) {
-                        Label("In Library", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
+                        Label("已在资料库中", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.callout)
                         if emulatable {
-                            Button("Create Device") { model.newDevice(with: fw) }
+                            Button("创建设备") { model.newDevice(with: fw) }
                         }
                     } else if let t = archive.transfer(for: asset) {
                         VStack(alignment: .trailing, spacing: 3) {
                             ProgressView(value: t.progress).frame(width: 160)
-                            Text(t.phase == .downloading ? t.detail : "Importing · \(t.detail)")
+                            Text(t.phase == .downloading ? t.detail : "正在导入 · \(t.detail)")
                                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
                         if t.phase == .downloading {
                             Button { archive.cancel(asset) } label: { Image(systemName: "xmark.circle.fill") }
                                 .buttonStyle(.borderless)
-                                .help("Cancel")
+                                .help("取消")
                         }
                     } else {
-                        Button("Download") { archive.download(release) }
+                        Button("下载") { archive.download(release) }
                         if emulatable {
-                            Button("Download & Create Device") { archive.download(release, then: true) }
+                            Button("下载并创建设备") { archive.download(release, then: true) }
                                 .buttonStyle(.borderedProminent)
                         }
                     }
                 }
             }
             if !release.notes.isEmpty {
-                DisclosureGroup("Release Notes", isExpanded: $showNotes) {
+                DisclosureGroup("发行说明", isExpanded: $showNotes) {
                     Text(release.notes).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .font(.callout)
             }
             HStack {
-                Link("View on GitHub", destination: release.url).font(.caption)
+                Link("在 GitHub 中查看", destination: release.url).font(.caption)
                 if let asset, let sha = asset.sha256 {
                     Text("SHA-256 \(sha.prefix(16))…").font(.caption2.monospaced()).foregroundStyle(.tertiary)
                 }
@@ -212,29 +212,29 @@ private struct LibraryDetail: View {
     var body: some View {
         let imports = model.archive.importsInProgress
         Table(model.firmwares) {
-            TableColumn("Device") { fw in
+            TableColumn("设备") { fw in
                 HStack {
                     DeviceGlyph(profile: model.profiles.first { $0.runs(fw) }, size: 22)
                     Text(fw.marketingName)
                 }
             }
             .width(min: 180, ideal: 220)
-            TableColumn("Version") { fw in Text(fw.version).monospacedDigit() }.width(80)
-            TableColumn("Chip") { fw in Text(fw.chip ?? "?") }.width(70)
-            TableColumn("Size") { fw in Text(Format.bytes(fw.totalSize)).monospacedDigit() }.width(70)
+            TableColumn("版本") { fw in Text(fw.version).monospacedDigit() }.width(80)
+            TableColumn("芯片") { fw in Text(fw.chip ?? "?") }.width(70)
+            TableColumn("大小") { fw in Text(Format.bytes(fw.totalSize)).monospacedDigit() }.width(70)
             TableColumn("Devices") { fw in
                 Text("\(model.devices.filter { $0.firmwareID == fw.id }.count)").monospacedDigit()
             }
             .width(55)
-            TableColumn("Source") { fw in Text(fw.sourceTitle).foregroundStyle(.secondary).lineLimit(1) }
+            TableColumn("来源") { fw in Text(fw.sourceTitle).foregroundStyle(.secondary).lineLimit(1) }
             TableColumn("") { fw in
                 HStack {
                     if model.profiles.contains(where: { $0.runs(fw) }) {
-                        Button("Create Device") { model.newDevice(with: fw) }.controlSize(.small)
+                        Button("创建设备") { model.newDevice(with: fw) }.controlSize(.small)
                     }
                     Menu {
-                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.library.firmwareDirectory(fw.id)]) }
-                        Button("Remove from Library", role: .destructive) { toDelete = fw }
+                        Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([model.library.firmwareDirectory(fw.id)]) }
+                        Button("从资料库移除", role: .destructive) { toDelete = fw }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
@@ -245,11 +245,11 @@ private struct LibraryDetail: View {
         .overlay {
             if model.firmwares.isEmpty && imports.isEmpty {
                 ContentUnavailableView {
-                    Label("No Firmware", systemImage: "shippingbox")
+                    Label("暂无固件", systemImage: "shippingbox")
                 } description: {
-                    Text("Drop an official full OTA package (.zip / .bin, or an unpacked folder) here, or download one from the archive on the left.")
+                    Text("将完整 OTA 固件包（.zip、.bin 或解包文件夹）拖到此处，或从左侧归档下载。")
                 } actions: {
-                    Button("Import Package…") { importing = true }
+                    Button("导入固件包…") { importing = true }
                 }
             }
         }
@@ -258,7 +258,7 @@ private struct LibraryDetail: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(imports, id: \.0) { path, t in
                         HStack {
-                            Text("Importing \(URL(fileURLWithPath: path).lastPathComponent)").lineLimit(1)
+                            Text("正在导入 \(URL(fileURLWithPath: path).lastPathComponent)").lineLimit(1)
                             ProgressView(value: t.progress)
                             Text(t.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).frame(width: 200, alignment: .leading)
                         }
@@ -281,11 +281,11 @@ private struct LibraryDetail: View {
             }
             return true
         }
-        .navigationTitle("Installed Firmware")
+        .navigationTitle("已安装固件")
         .toolbar {
             ToolbarItem {
-                Button { importing = true } label: { Label("Import Package", systemImage: "square.and.arrow.down") }
-                    .help("Import an official firmware package")
+                Button { importing = true } label: { Label("导入固件包", systemImage: "square.and.arrow.down") }
+                    .help("导入官方固件包")
             }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.zip, .data, .folder], allowsMultipleSelection: true) { r in
@@ -294,9 +294,9 @@ private struct LibraryDetail: View {
         .confirmationDialog("Remove \(toDelete?.marketingName ?? "") \(toDelete?.version ?? "")?",
                             isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }),
                             presenting: toDelete) { fw in
-            Button("Remove", role: .destructive) { model.deleteFirmware(fw.id) }
+            Button("移除", role: .destructive) { model.deleteFirmware(fw.id) }
         } message: { _ in
-            Text("The unpacked images are deleted from the library.")
+            Text("将从资料库中删除已解包的镜像。")
         }
     }
 }

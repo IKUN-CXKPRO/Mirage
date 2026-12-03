@@ -37,47 +37,47 @@ struct NewDeviceSheet: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
-                            TextField("Name", text: $name, prompt: Text(firmware.marketingName))
+                            TextField("名称", text: $name, prompt: Text(firmware.marketingName))
                             if candidates.count > 1 {
-                                Picker("Profile", selection: Binding(get: { profile.id }, set: { profileID = $0 })) {
+                                Picker("配置", selection: Binding(get: { profile.id }, set: { profileID = $0 })) {
                                     ForEach(candidates) { Text($0.name).tag($0.id) }
                                 }
                             } else {
-                                LabeledContent("Profile", value: profile.name)
+                                LabeledContent("配置", value: profile.name)
                             }
                         }
                         Section {
-                            Toggle("Bound to a phone", isOn: $binding.bound)
+                            Toggle("已与手机配对", isOn: $binding.bound)
                             if binding.bound {
                                 LabeledContent("AuthKey") {
                                     HStack {
                                         TextField("", text: $binding.authKey).font(.body.monospaced()).labelsHidden()
                                         Button { binding.authKey = BindInfo.randomKey() } label: { Image(systemName: "arrow.clockwise") }
                                             .buttonStyle(.borderless)
-                                            .help("Generate")
+                                            .help("生成")
                                     }
                                 }
                             }
-                        } header: { Text("Binding") } footer: {
+                        } header: { Text("配对") } footer: {
                             Text(binding.bound
-                                 ? "The device starts out already bound, so a companion app can connect with this AuthKey. Use the key of an existing companion setup to reuse it."
-                                 : "The device starts in the setup wizard. Offline first-time binding isn’t possible with this firmware.")
+                                 ? "设备初始状态为已配对，伴侣应用可通过此 AuthKey 连接。填写已有伴侣的密钥可复用配对。"
+                                 : "设备将进入设置向导。此固件不支持离线首次配对。")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        Section("Boot") {
-                            Toggle("NuttX shell on the console", isOn: $options.shell)
-                            Toggle("Bluetooth bridge for companion apps", isOn: $options.bluetoothBridge)
+                        Section("启动") {
+                            Toggle("在控制台启用 NuttX Shell", isOn: $options.shell)
+                            Toggle("供伴侣应用使用的蓝牙桥接", isOn: $options.bluetoothBridge)
                         }
                         if let id = identity {
-                            Section("Factory Identity", isExpanded: $advanced) {
-                                TextField("Device ID", text: Binding(get: { id.did }, set: { identity = id.withDID($0) }))
-                                TextField("Serial", text: Binding(get: { id.serial }, set: { identity = id.withSerial($0) }))
-                                TextField("Bluetooth", text: Binding(get: { id.bluetoothAddress }, set: { identity = id.withAddress($0) }))
+                            Section("出厂身份", isExpanded: $advanced) {
+                                TextField("设备 ID", text: Binding(get: { id.did }, set: { identity = id.withDID($0) }))
+                                TextField("序列号", text: Binding(get: { id.serial }, set: { identity = id.withSerial($0) }))
+                                TextField("蓝牙", text: Binding(get: { id.bluetoothAddress }, set: { identity = id.withAddress($0) }))
                             }
                         }
                     } else {
-                        ContentUnavailableView("Choose a Firmware", systemImage: "shippingbox",
-                                               description: Text("Pick an official firmware package on the left, import one, or download one from MiWear Firmware Archives."))
+                        ContentUnavailableView("选择固件", systemImage: "shippingbox",
+                                               description: Text("从左侧选择固件包、导入本地固件，或从 MiWear 固件归档下载。"))
                     }
                 }
                 .formStyle(.grouped)
@@ -88,14 +88,14 @@ struct NewDeviceSheet: View {
             }
             Divider()
             HStack {
-                Button("Import Package…") { importing = true }
-                Button("Firmware Archives…") {
+                Button("导入固件包…") { importing = true }
+                Button("固件归档…") {
                     openWindow(id: "archives")
                     dismiss()
                 }
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Create") {
+                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("创建") {
                     guard let firmware, let profile else { return }
                     model.createDevice(name: name, firmware: firmware, profile: profile, binding: binding,
                                        options: options, identity: identity ?? FactoryIdentity.generate(for: profile))
@@ -129,7 +129,7 @@ struct NewDeviceSheet: View {
                             }
                             Spacer()
                             if !runs {
-                                Text("No profile").font(.caption).foregroundStyle(.orange)
+                                Text("无配置").font(.caption).foregroundStyle(.orange)
                             }
                         }
                         .tag(fw.id)
@@ -138,7 +138,7 @@ struct NewDeviceSheet: View {
                 }
             }
             if !model.archive.importsInProgress.isEmpty {
-                Section("Importing") {
+                Section("正在导入") {
                     ForEach(model.archive.importsInProgress, id: \.0) { path, t in
                         VStack(alignment: .leading) {
                             Text(URL(fileURLWithPath: path).lastPathComponent).lineLimit(1)
@@ -150,8 +150,8 @@ struct NewDeviceSheet: View {
         }
         .overlay {
             if model.firmwares.isEmpty && model.archive.importsInProgress.isEmpty {
-                ContentUnavailableView("No Firmware", systemImage: "shippingbox",
-                                       description: Text("Import an official full OTA package or download one."))
+                ContentUnavailableView("暂无固件", systemImage: "shippingbox",
+                                       description: Text("导入或下载官方完整 OTA 固件包。"))
             }
         }
     }

@@ -80,7 +80,7 @@ struct DeviceStage: View {
                 .onChange(of: fit) { _, f in scaleBox.fit = f }
             }
         } else {
-            ContentUnavailableView("Unknown Device Profile",
+            ContentUnavailableView("未知设备配置",
                                    systemImage: "questionmark.square.dashed",
                                    description: Text("“\(device.profileID)” is not in Device Profiles."))
         }
@@ -100,7 +100,7 @@ private struct StageZoomControls: View {
                     .font(.caption2.weight(.semibold))
             }
             .buttonStyle(.plain)
-            .help("Zoom Out")
+            .help("缩小")
 
             Text("\(Int(round(scale * 100)))%")
                 .font(.caption2.monospacedDigit().weight(.medium))
@@ -114,7 +114,7 @@ private struct StageZoomControls: View {
                     .font(.caption2.weight(.semibold))
             }
             .buttonStyle(.plain)
-            .help("Zoom In")
+            .help("放大")
 
             Divider().frame(height: 10)
 
@@ -123,24 +123,24 @@ private struct StageZoomControls: View {
                     zoom = .natural
                 }
             } label: {
-                Text("Compact")
+                Text("紧凑")
                     .font(.caption2.weight(zoom == .natural ? .bold : .regular))
                     .foregroundStyle(zoom == .natural ? Color.accentColor : Color.secondary)
             }
             .buttonStyle(.plain)
-            .help("Compact Default Size")
+            .help("默认紧凑大小")
 
             Button {
                 withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
                     zoom = .fit
                 }
             } label: {
-                Text("Fit")
+                Text("适应窗口")
                     .font(.caption2.weight(zoom == .fit ? .bold : .regular))
                     .foregroundStyle(zoom == .fit ? Color.accentColor : Color.secondary)
             }
             .buttonStyle(.plain)
-            .help("Fit to Stage")
+            .help("适应显示区域")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -168,7 +168,7 @@ struct ScreenContent: View {
             if session.state.isActive {
                 ScreenView(session: session, profile: profile, onActivate: onActivate)
                 if session.screenSize == nil || session.state == .launching {
-                    BootingOverlay(text: session.state == .launching ? "Starting…" : "Connecting…")
+                    BootingOverlay(text: session.state == .launching ? "正在启动…" : "正在连接…")
                 }
                 if session.state == .paused {
                     Color.black.opacity(0.45)
@@ -176,7 +176,7 @@ struct ScreenContent: View {
                 }
                 if session.state == .stopping {
                     Color.black.opacity(0.55)
-                    BootingOverlay(text: "Shutting down…")
+                    BootingOverlay(text: "正在关机…")
                 }
             } else if let job = model.deviceJobs[device.id] {
                 VStack(spacing: 10) {
@@ -223,7 +223,7 @@ private struct Caption: View {
                         Button {
                             model.boot(device.id)
                         } label: {
-                            Label("Boot", systemImage: "play.fill").padding(.horizontal, 10).padding(.vertical, 3)
+                            Label("启动", systemImage: "play.fill").padding(.horizontal, 10).padding(.vertical, 3)
                         }
                         .buttonStyle(.glass)
                         .controlSize(.large)
@@ -278,8 +278,8 @@ struct StatusLine: View {
             parts.append(String(format: "%d:%02d", t / 60, t % 60))
         }
         switch session.shell {
-        case .injecting: parts.append("starting shell")
-        case .failed: parts.append("no shell")
+        case .injecting: parts.append("正在启动 Shell")
+        case .failed: parts.append("Shell 不可用")
         default: break
         }
         return parts.joined(separator: " · ")

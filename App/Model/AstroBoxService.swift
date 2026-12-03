@@ -196,7 +196,7 @@ final class AstroBoxService {
         do {
             _ = try await call("install", ["path": url.path, "kind": kind.rawValue]) { [weak self] id in
                 installID = id
-                self?.installs.append(Install(id: id, file: url.lastPathComponent, progress: 0, message: "Starting…"))
+                self?.installs.append(Install(id: id, file: url.lastPathComponent, progress: 0, message: "正在启动…"))
             }
             installs.removeAll { $0.id == installID }
             await refreshApps()

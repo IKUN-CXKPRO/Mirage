@@ -20,8 +20,8 @@ struct BatteryControl: View {
                     .foregroundStyle(charging ? .green : (level <= 20 ? .red : .primary))
                     .contentTransition(.symbolEffect(.replace))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Battery").font(.headline)
-                    Text(session.state.isActive ? "Applies now" : "Applies at the next boot")
+                    Text("电池").font(.headline)
+                    Text(session.state.isActive ? "立即生效" : "下次启动时生效")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -29,7 +29,7 @@ struct BatteryControl: View {
                     .font(.title3.monospacedDigit().weight(.medium))
             }
             Slider(value: $level, in: 0...100, step: 1) {
-                Text("Charge")
+                Text("电量")
             } minimumValueLabel: {
                 Text("0").font(.caption2).foregroundStyle(.secondary)
             } maximumValueLabel: {
@@ -49,7 +49,7 @@ struct BatteryControl: View {
                 }
             }
             Toggle(isOn: Binding(get: { charging }, set: { charging = $0; apply() })) {
-                Text("Charger connected")
+                Text("已连接充电器")
             }
             .toggleStyle(.switch)
             Text(note(profile))
@@ -78,16 +78,16 @@ struct BatteryControl: View {
                 try await session.setBattery(state)
                 model.reload()
             } catch {
-                model.report(error, "Couldn’t set the battery")
+                model.report(error, "无法设置电量")
             }
         }
     }
 
     private func note(_ profile: DeviceProfile?) -> String {
         if profile?.chip == "best1700" {
-            return "The watch reads its charge from a fuel gauge chip. Its charger chip isn’t emulated yet, so it always reports a charger connected, and the shown charge doesn’t drop while it does."
+            return "手表通过电量计芯片读取电量。目前尚未模拟充电芯片，因此始终显示已连接充电器，显示电量也不会下降。"
         }
-        return "The firmware estimates the charge from the battery voltage and moves the shown level about 1% a minute (several minutes on some bands), as on a real device. Plugging in or out shows at once."
+        return "固件根据电池电压估算电量，约每分钟变化 1%（部分手环需要数分钟），与真机一致。充电连接状态立即生效。"
     }
 
     static func symbol(level: Int, charging: Bool) -> String {
@@ -112,9 +112,9 @@ struct BatteryToolbarButton: View {
         let session = model.session(device.id)
         let b = session.battery ?? device.options.battery ?? BatteryState()
         Button { shown.toggle() } label: {
-            Label("Battery \(b.level)%", systemImage: BatteryControl.symbol(level: b.level, charging: b.charging))
+            Label("电量 \(b.level)%", systemImage: BatteryControl.symbol(level: b.level, charging: b.charging))
         }
-        .help("Battery: \(b.level)%\(b.charging ? ", charging" : "")")
+        .help("电量：\(b.level)%\(b.charging ? "，充电中" : "")")
         .popover(isPresented: $shown, arrowEdge: .bottom) {
             BatteryControl(device: device).environment(model)
         }

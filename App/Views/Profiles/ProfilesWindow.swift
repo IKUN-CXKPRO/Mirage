@@ -10,12 +10,12 @@ struct ProfilesWindow: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                Section("Built In") {
+                Section("内置") {
                     ForEach(model.profiles.filter(\.builtin)) { row($0) }
                 }
                 let custom = model.profiles.filter { !$0.builtin }
                 if !custom.isEmpty {
-                    Section("Custom") {
+                    Section("自定义") {
                         ForEach(custom) { row($0) }
                     }
                 }
@@ -25,9 +25,9 @@ struct ProfilesWindow: View {
                 ToolbarItem {
                     Menu {
                         ForEach(model.profiles) { p in
-                            Button("Based on \(p.name)") { duplicate(p) }
+                            Button("基于 \(p.name)") { duplicate(p) }
                         }
-                    } label: { Label("New Profile", systemImage: "plus") }
+                    } label: { Label("新建配置", systemImage: "plus") }
                 }
             }
         } detail: {
@@ -35,7 +35,7 @@ struct ProfilesWindow: View {
                 ProfileEditor(profile: p, boards: boards, onDuplicate: { duplicate(p) })
                     .id(p.id)
             } else {
-                ContentUnavailableView("Select a Profile", systemImage: "cpu")
+                ContentUnavailableView("选择设备配置", systemImage: "cpu")
             }
         }
         .frame(minWidth: 820, minHeight: 560)
@@ -103,8 +103,8 @@ private struct ProfileEditor: View {
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if locked {
                         HStack {
-                            Text("Built-in profiles mirror the boards in qemu-miwear.").font(.caption).foregroundStyle(.secondary)
-                            Button("Duplicate to Customize", action: onDuplicate).controlSize(.small)
+                            Text("内置配置与 qemu-miwear 中的开发板一致。").font(.caption).foregroundStyle(.secondary)
+                            Button("复制并自定义", action: onDuplicate).controlSize(.small)
                         }
                     }
                 }
@@ -113,54 +113,54 @@ private struct ProfileEditor: View {
             .padding(20)
             Divider()
             Form {
-                Section("Identity") {
-                    TextField("Name", text: $p.name)
-                    LabeledContent("Identifier", value: p.id)
-                    Picker("Family", selection: $p.family) {
+                Section("身份信息") {
+                    TextField("名称", text: $p.name)
+                    LabeledContent("标识符", value: p.id)
+                    Picker("设备类型", selection: $p.family) {
                         ForEach(DeviceProfile.Family.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    TextField("Firmware products", text: $prefixes, prompt: Text("miwear.watch.p67, …"))
-                    ColorPicker("Accent", selection: Binding(get: { Color(hex: p.accent) ?? .gray }, set: { p.accent = $0.hexString }))
-                    TextField("Notes", text: $p.notes, axis: .vertical).lineLimit(1...3)
+                    TextField("固件机型", text: $prefixes, prompt: Text("miwear.watch.p67, …"))
+                    ColorPicker("强调色", selection: Binding(get: { Color(hex: p.accent) ?? .gray }, set: { p.accent = $0.hexString }))
+                    TextField("说明", text: $p.notes, axis: .vertical).lineLimit(1...3)
                 }
-                Section("Emulator") {
-                    TextField("Chip (CHIP=)", text: $p.chip)
+                Section("模拟器") {
+                    TextField("芯片（CHIP=）", text: $p.chip)
                     if boards.isEmpty {
-                        TextField("QEMU board", text: $p.qemuBoard)
+                        TextField("QEMU 开发板", text: $p.qemuBoard)
                     } else {
-                        Picker("QEMU board", selection: $p.qemuBoard) {
+                        Picker("QEMU 开发板", selection: $p.qemuBoard) {
                             ForEach(Array(Set(boards + [p.qemuBoard])).sorted(), id: \.self) { Text($0).tag($0) }
                         }
                     }
-                    Stepper("Console UART: \(p.consoleUART)", value: $p.consoleUART, in: 0...7)
-                    Stepper("UARTs: \(p.uartCount)", value: $p.uartCount, in: 1...8)
+                    Stepper("控制台 UART：\(p.consoleUART)", value: $p.consoleUART, in: 0...7)
+                    Stepper("UART 数量：\(p.uartCount)", value: $p.uartCount, in: 1...8)
                 }
-                Section("Display") {
+                Section("显示") {
                     HStack {
-                        TextField("Width", value: $p.screen.width, format: .number)
+                        TextField("宽度", value: $p.screen.width, format: .number)
                         Text("×")
-                        TextField("Height", value: $p.screen.height, format: .number)
+                        TextField("高度", value: $p.screen.height, format: .number)
                     }
-                    Picker("Shape", selection: $p.screen.shape) {
-                        Text("Rounded Rectangle").tag(DeviceProfile.Screen.Shape.roundedRect)
-                        Text("Circle").tag(DeviceProfile.Screen.Shape.circle)
+                    Picker("形状", selection: $p.screen.shape) {
+                        Text("圆角矩形").tag(DeviceProfile.Screen.Shape.roundedRect)
+                        Text("圆形").tag(DeviceProfile.Screen.Shape.circle)
                     }
                     if p.screen.shape == .roundedRect {
-                        LabeledContent("Corner radius") {
+                        LabeledContent("圆角半径") {
                             Slider(value: $p.screen.cornerRadius, in: 0...Double(min(p.screen.width, p.screen.height) / 2))
                         }
                     }
                 }
-                Section("Hardware Buttons") {
+                Section("硬件按键") {
                     ForEach($p.buttons) { $b in
                         HStack {
-                            TextField("Title", text: $b.title)
-                            TextField("QEMU key", text: $b.qcode).frame(width: 90).font(.body.monospaced())
+                            TextField("标题", text: $b.title)
+                            TextField("QEMU 键码", text: $b.qcode).frame(width: 90).font(.body.monospaced())
                             Picker("", selection: $b.placement) {
-                                Text("Crown").tag(DeviceProfile.HardwareButton.Placement.crown)
-                                Text("Right, upper").tag(DeviceProfile.HardwareButton.Placement.rightUpper)
-                                Text("Right, lower").tag(DeviceProfile.HardwareButton.Placement.rightLower)
-                                Text("Left").tag(DeviceProfile.HardwareButton.Placement.left)
+                                Text("表冠").tag(DeviceProfile.HardwareButton.Placement.crown)
+                                Text("右侧上方").tag(DeviceProfile.HardwareButton.Placement.rightUpper)
+                                Text("右侧下方").tag(DeviceProfile.HardwareButton.Placement.rightLower)
+                                Text("左侧").tag(DeviceProfile.HardwareButton.Placement.left)
                             }
                             .labelsHidden()
                             .frame(width: 130)
@@ -168,17 +168,17 @@ private struct ProfileEditor: View {
                                 .buttonStyle(.borderless)
                         }
                     }
-                    Button("Add Button") {
+                    Button("添加按键") {
                         p.buttons.append(.init(id: UUID().uuidString, title: "Button", qcode: "home",
                                                placement: .rightLower, symbol: "button.horizontal.top.press"))
                     }
-                    Text("The key codes the board’s gpio-keys device listens for (hw/arm/bes_board.c).")
+                    Text("开发板 gpio-keys 设备监听的键码（hw/arm/bes_board.c）。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 StorageEditor(storage: $p.storage)
-                Section("Generated Identities") {
-                    TextField("Device ID prefix", text: $p.defaults.didPrefix)
-                    TextField("Serial prefix", text: $p.defaults.psnPrefix)
+                Section("已生成的身份") {
+                    TextField("设备 ID 前缀", text: $p.defaults.didPrefix)
+                    TextField("序列号前缀", text: $p.defaults.psnPrefix)
                 }
             }
             .formStyle(.grouped)
@@ -186,10 +186,10 @@ private struct ProfileEditor: View {
             if !locked {
                 Divider()
                 HStack {
-                    Button("Delete Profile…", role: .destructive) { confirmDelete = true }
+                    Button("删除配置…", role: .destructive) { confirmDelete = true }
                     Spacer()
-                    Button("Revert") { p = profile; prefixes = profile.productPrefixes.joined(separator: ", ") }
-                    Button("Save") {
+                    Button("还原") { p = profile; prefixes = profile.productPrefixes.joined(separator: ", ") }
+                    Button("保存") {
                         var q = p
                         q.productPrefixes = prefixes.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                         model.saveProfile(q)
@@ -199,8 +199,8 @@ private struct ProfileEditor: View {
                 .padding(12)
             }
         }
-        .confirmationDialog("Delete \(p.name)?", isPresented: $confirmDelete) {
-            Button("Delete", role: .destructive) { model.deleteProfile(p.id) }
+        .confirmationDialog("删除 \(p.name)？", isPresented: $confirmDelete) {
+            Button("删除", role: .destructive) { model.deleteProfile(p.id) }
         }
     }
 }
@@ -209,54 +209,54 @@ private struct StorageEditor: View {
     @Binding var storage: StorageLayout
 
     var body: some View {
-        Section("Storage") {
-            Toggle("Persistent boot NOR (flash-image)", isOn: $storage.mainNOR)
-            Toggle("Sensor hub NOR", isOn: Binding(get: { storage.sensorNORSize != nil },
+        Section("存储") {
+            Toggle("持久化启动 NOR（flash-image）", isOn: $storage.mainNOR)
+            Toggle("传感器 NOR", isOn: Binding(get: { storage.sensorNORSize != nil },
                                                   set: { storage.sensorNORSize = $0 ? 0x80_0000 : nil }))
-            Picker("Mass storage", selection: Binding(get: { storage.nand != nil ? 1 : storage.emmc != nil ? 2 : 0 }, set: { v in
+            Picker("大容量存储", selection: Binding(get: { storage.nand != nil ? 1 : storage.emmc != nil ? 2 : 0 }, set: { v in
                 storage.nand = v == 1 ? (storage.nand ?? DeviceProfile.p67.storage.nand) : nil
                 storage.emmc = v == 2 ? (storage.emmc ?? DeviceProfile.q63.storage.emmc) : nil
             })) {
-                Text("None").tag(0)
+                Text("无").tag(0)
                 Text("SPI NAND").tag(1)
                 Text("eMMC").tag(2)
             }
             if let nand = Binding($storage.nand) {
-                TextField("Resource image", text: nand.resourceImage)
+                TextField("资源镜像", text: nand.resourceImage)
                 HStack {
-                    TextField("Blocks", value: nand.blocks, format: .number)
-                    TextField("Pages/block", value: nand.pagesPerBlock, format: .number)
-                    TextField("Page", value: nand.pageSize, format: .number)
+                    TextField("块数", value: nand.blocks, format: .number)
+                    TextField("每块页数", value: nand.pagesPerBlock, format: .number)
+                    TextField("页", value: nand.pageSize, format: .number)
                     TextField("OOB", value: nand.oobSize, format: .number)
                 }
                 .font(.callout)
             }
             if let emmc = Binding($storage.emmc) {
-                Stepper("Size: \(emmc.wrappedValue.sizeGiB) GiB", value: emmc.sizeGiB, in: 1...64)
-                TextField("romfs partitions", text: Binding(get: { emmc.wrappedValue.romfs.joined(separator: ", ") }, set: {
+                Stepper("大小：\(emmc.wrappedValue.sizeGiB) GiB", value: emmc.sizeGiB, in: 1...64)
+                TextField("romfs 分区", text: Binding(get: { emmc.wrappedValue.romfs.joined(separator: ", ") }, set: {
                     emmc.wrappedValue.romfs = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 }), axis: .vertical)
                 .font(.callout.monospaced())
                 ForEach(emmc.blank) { $b in
                     HStack {
-                        TextField("Partition", text: $b.name).font(.callout.monospaced())
+                        TextField("分区", text: $b.name).font(.callout.monospaced())
                         TextField("MiB", value: $b.mib, format: .number).frame(width: 80)
                         Text("MiB").foregroundStyle(.secondary)
                     }
                 }
             }
         }
-        Section("Factory Partition (littlefs)") {
-            Picker("Flash", selection: $storage.factory.flash) {
+        Section("出厂分区（littlefs）") {
+            Picker("闪存", selection: $storage.factory.flash) {
                 ForEach(FactoryPartition.Flash.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            TextField("Offset", value: $storage.factory.offset, format: .number)
+            TextField("偏移", value: $storage.factory.offset, format: .number)
             HStack {
-                TextField("Block size", value: $storage.factory.blockSize, format: .number)
-                TextField("Blocks", value: $storage.factory.blockCount, format: .number)
-                TextField("I/O size", value: $storage.factory.ioSize, format: .number)
+                TextField("块大小", value: $storage.factory.blockSize, format: .number)
+                TextField("块数", value: $storage.factory.blockCount, format: .number)
+                TextField("I/O 大小", value: $storage.factory.ioSize, format: .number)
             }
-            Picker("On-disk version", selection: $storage.factory.diskVersion) {
+            Picker("磁盘版本", selection: $storage.factory.diskVersion) {
                 Text("2.0").tag(UInt32(0x0002_0000))
                 Text("2.1").tag(UInt32(0x0002_0001))
             }

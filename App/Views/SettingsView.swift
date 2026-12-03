@@ -4,9 +4,9 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         TabView {
-            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
-            EmulatorSettings().tabItem { Label("Emulator", systemImage: "cpu") }
-            ArchiveSettings().tabItem { Label("Archives", systemImage: "shippingbox") }
+            GeneralSettings().tabItem { Label("通用", systemImage: "gearshape") }
+            EmulatorSettings().tabItem { Label("模拟器", systemImage: "cpu") }
+            ArchiveSettings().tabItem { Label("归档", systemImage: "shippingbox") }
         }
         .frame(width: 560, height: 380)
     }
@@ -20,25 +20,25 @@ private struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Library") {
+                LabeledContent("资料库") {
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(model.library.root.path).font(.callout.monospaced()).lineLimit(2).truncationMode(.middle)
                             .textSelection(.enabled)
                         HStack {
-                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([model.library.root]) }
-                            Button("Choose…") { choosing = true }
+                            Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([model.library.root]) }
+                            Button("选择…") { choosing = true }
                         }
                         .controlSize(.small)
                     }
                 }
             } footer: {
-                Text("Firmware, devices and their storage images live here. eMMC images are sparse but can grow to several GB each, so pick a volume with room.")
+                Text("固件、设备和存储镜像保存在此处。eMMC 稀疏镜像可能增长到数 GB，请选择空间充足的磁盘。")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Shut down running devices when Mirage quits", isOn: $shutdownOnQuit)
+                Toggle("退出 Mirage 时关闭运行中的设备", isOn: $shutdownOnQuit)
             } footer: {
-                Text("Devices left running keep going in the background; Mirage and miragectl reattach to them.")
+                Text("保留运行的设备会继续在后台运行，Mirage 和 miragectl 可重新连接。")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -68,16 +68,16 @@ private struct EmulatorSettings: View {
                     }
                 }
                 HStack {
-                    TextField("Custom qemu-system-arm", text: $custom, prompt: Text("/path/to/qemu-system-arm"))
-                    Button("Apply") {
+                    TextField("自定义 qemu-system-arm", text: $custom, prompt: Text("/path/to/qemu-system-arm"))
+                    Button("应用") {
                         MirageLibrary.defaults.set(custom, forKey: QEMULocator.overrideKey)
                         candidates = QEMULocator.candidates()
                         load()
                     }
                 }
                 if let info {
-                    LabeledContent("Version", value: info.version)
-                    LabeledContent("Boards", value: info.boards.joined(separator: ", "))
+                    LabeledContent("版本", value: info.version)
+                    LabeledContent("开发板", value: info.boards.joined(separator: ", "))
                 }
             }
         }
@@ -101,12 +101,12 @@ private struct ArchiveSettings: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Repository", value: FirmwareArchiveClient.repository)
-                SecureField("GitHub token", text: $token, prompt: Text("Optional"))
+                LabeledContent("仓库", value: FirmwareArchiveClient.repository)
+                SecureField("GitHub 令牌", text: $token, prompt: Text("可选"))
                     .onSubmit(save)
                     .onChange(of: token) { save() }
             } footer: {
-                Text("Releases are listed through the GitHub API, which allows 60 requests an hour without a token. Any token works (no scopes needed). Downloads don’t count against the limit.")
+                Text("通过 GitHub API 获取发行列表。未设置令牌时每小时限 60 次请求；可填写无需额外权限的令牌。下载不计入此限制。")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>zh_CN</string>
 	<key>CFBundleDisplayName</key>
 	<string>Mirage</string>
 	<key>CFBundleExecutable</key>
@@ -29,7 +29,7 @@
 	<key>MirageSourceRoot</key>
 	<string>$(SRCROOT)</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>The companion core can also reach real bands over Bluetooth.</string>
+	<string>伴侣核心可通过蓝牙连接真实手环。</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

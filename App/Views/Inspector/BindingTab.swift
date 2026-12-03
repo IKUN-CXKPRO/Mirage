@@ -19,9 +19,9 @@ struct BindingTab: View {
             InspectorSection {
                 Toggle(isOn: bind(\.binding.bound)) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Bound to a phone")
-                        Text(d.binding.bound ? "Boots past setup; A companion app connects with the AuthKey."
-                                             : "Boots into the setup wizard, unbound.")
+                        Text("已与手机配对")
+                        Text(d.binding.bound ? "跳过初始设置，伴侣应用通过 AuthKey 连接。"
+                                             : "以未配对状态进入设置向导。")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -32,9 +32,9 @@ struct BindingTab: View {
                 InspectorSection(title: "AuthKey") {
                     KeyField(title: "AuthKey", text: bind(\.binding.authKey), reveal: true)
                     HStack {
-                        Button("Generate New Key") { update { $0.binding.authKey = BindInfo.randomKey() } }
+                        Button("生成新密钥") { update { $0.binding.authKey = BindInfo.randomKey() } }
                         Spacer()
-                        Button("Copy") {
+                        Button("复制") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(d.binding.authKey, forType: .string)
                         }
@@ -42,17 +42,17 @@ struct BindingTab: View {
                     .controlSize(.small)
                     .padding(.vertical, 8)
                 }
-                Text("The band’s persist.miwear_token_key. Companion apps (and Mirage’s Apps tab) authenticate with it; a new key means pairing again.")
+                Text("手环的 persist.miwear_token_key，用于伴侣应用及 Mirage 应用页认证。更换密钥后需要重新配对。")
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4).padding(.top, 4)
-                InspectorSection(title: "Bind Keys") {
-                    TextRow(title: "User ID", text: bind(\.binding.userID))
-                    KeyField(title: "Beacon Key", text: bind(\.binding.beaconKey), reveal: revealKeys)
-                    KeyField(title: "IR Key", text: bind(\.binding.irKey), reveal: revealKeys)
+                InspectorSection(title: "配对密钥") {
+                    TextRow(title: "用户 ID", text: bind(\.binding.userID))
+                    KeyField(title: "Beacon 密钥", text: bind(\.binding.beaconKey), reveal: revealKeys)
+                    KeyField(title: "红外密钥", text: bind(\.binding.irKey), reveal: revealKeys)
                     TextRow(title: "Sequence", text: bind(\.binding.seqnum))
                     HStack {
-                        Toggle("Show keys", isOn: $revealKeys).toggleStyle(.checkbox)
+                        Toggle("显示密钥", isOn: $revealKeys).toggleStyle(.checkbox)
                         Spacer()
-                        Button("Regenerate") {
+                        Button("重新生成") {
                             update {
                                 $0.binding.beaconKey = BindInfo.randomKey()
                                 $0.binding.irKey = BindInfo.randomKey()
@@ -63,13 +63,13 @@ struct BindingTab: View {
                     .padding(.vertical, 8)
                 }
             }
-            InspectorSection(title: "Factory Identity") {
-                TextRow(title: "Device ID", text: bind(\.identity.did))
-                TextRow(title: "Serial", text: bind(\.identity.serial))
-                TextRow(title: "Bluetooth", text: bind(\.identity.bluetoothAddress))
+            InspectorSection(title: "出厂身份") {
+                TextRow(title: "设备 ID", text: bind(\.identity.did))
+                TextRow(title: "序列号", text: bind(\.identity.serial))
+                TextRow(title: "蓝牙", text: bind(\.identity.bluetoothAddress))
                 HStack {
                     Spacer()
-                    Button("Generate New Identity") {
+                    Button("生成新身份") {
                         if let p = model.profile(device.profileID) {
                             update { $0.identity = FactoryIdentity.generate(for: p).with(extra: $0.identity.extra) }
                         }
@@ -85,10 +85,10 @@ struct BindingTab: View {
             }
             HStack {
                 if changed {
-                    Button("Revert") { draft = nil }
+                    Button("还原") { draft = nil }
                 }
                 Spacer()
-                Button(active ? "Save for Next Boot" : "Save") {
+                Button(active ? "保存并在下次启动时生效" : "保存") {
                     guard let draft else { return }
                     model.update(draft, rewriteFactory: true)
                     self.draft = nil
@@ -100,10 +100,10 @@ struct BindingTab: View {
             if pending && !changed {
                 HStack(alignment: .firstTextBaseline) {
                     Image(systemName: "clock.arrow.circlepath").foregroundStyle(.orange)
-                    Text(active ? "Changes are written into the factory partition after the device shuts down."
-                                : "The factory partition is out of date.")
+                    Text(active ? "设备关机后将更改写入出厂分区。"
+                                : "出厂分区需要更新。")
                     Spacer()
-                    if !active { Button("Write Now") { model.applyPendingFactory(device.id) }.controlSize(.small) }
+                    if !active { Button("立即写入") { model.applyPendingFactory(device.id) }.controlSize(.small) }
                 }
                 .font(.caption)
                 .padding(.top, 8)
@@ -185,7 +185,7 @@ private struct ExtraProperties: View {
     @State private var value = ""
 
     var body: some View {
-        InspectorSection(title: "Extra Factory Properties") {
+        InspectorSection(title: "额外出厂属性") {
             ForEach(props) { p in
                 HStack {
                     Text(p.key).font(.callout.monospaced())
