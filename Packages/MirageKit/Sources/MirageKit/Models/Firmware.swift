@@ -55,6 +55,7 @@ public enum ProductCatalog {
         "miwear.watch.o66nfc": "Xiaomi Smart Band 10 NFC",
         "miwear.watch.o66tc": "Xiaomi Smart Band 10 Ceramic",
         "miwear.watch.p62": "Xiaomi Watch S5 46mm",
+        "miwear.watch.p62g": "Xiaomi Watch S5 46mm",
         "miwear.watch.p62lte": "Xiaomi Watch S5 eSIM 46mm",
         "miwear.watch.p65": "REDMI Watch 6",
         "miwear.watch.p67cn": "Xiaomi Smart Band 10 Pro",

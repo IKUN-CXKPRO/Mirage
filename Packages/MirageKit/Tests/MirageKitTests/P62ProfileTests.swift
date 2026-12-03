@@ -16,6 +16,7 @@ func p62FirmwareSelectsItsOwnProfile(product: String) async throws {
     #expect(library.profiles(for: firmware).map(\.id) == ["p62"])
     let device = try library.makeDevice(firmware: firmware)
     #expect(device.profileID == "p62")
+    #expect(!firmware.marketingName.contains("miwear.watch."))
     #expect(!DeviceProfile.q63.runs(firmware))
     #expect(!DeviceProfile.r62.runs(firmware))
 }
@@ -57,7 +58,9 @@ func p62FirmwareSelectsItsOwnProfile(product: String) async throws {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("mirage-p62-nor-\(UUID()).img")
     defer { try? FileManager.default.removeItem(at: url) }
     try ImageBuilder.createErasedNOR(at: url, size: try #require(p.storage.sensorNORSize))
-    let props = ImageBuilder.factoryProperties(identity: .generate(for: p), binding: .generate())
+    let identity = FactoryIdentity.generate(for: p)
+    #expect(identity.extra.contains(.init(key: "ro.factory.sku", value: "M2530W1")))
+    let props = ImageBuilder.factoryProperties(identity: identity, binding: .generate())
     try ImageBuilder.writeFactory(into: url, part: part, properties: props)
     #expect(try ImageBuilder.readFactory(from: url, part: part) == props)
 }

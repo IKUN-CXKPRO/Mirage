@@ -338,7 +338,7 @@ public extension DeviceProfile {
             factory: .init(flash: .sensorNOR, offset: 0x3BF0 * 256, blockSize: 4096,
                            blockCount: 64, ioSize: 256, diskVersion: 0x0002_0000)),
         consoleUART: 0,
-        defaults: .init(didPrefix: "1700", psnPrefix: "QEMU1700"),
+        defaults: .init(didPrefix: "1700", psnPrefix: "QEMU1700", sku: "M2530W1"),
         accent: "#E8B86D",
         notes: "已核验 p62 4.103.055：480×480 圆屏，BEST1700，4 MiB 传感器 NOR，eMMC（含 factory 资源分区），表冠 HOME、侧键 DOWN。需使用支持 p62 的 QEMU。",
         builtin: true)
