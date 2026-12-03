@@ -197,9 +197,21 @@ public struct LaunchPlan: Sendable {
         args += ["-D", paths.qemuLog.path]
         if !device.options.debugLog.isEmpty { args += ["-d", device.options.debugLog] }
         for t in device.options.traceEvents where !t.isEmpty { args += ["-trace", t] }
+        args += clockArguments(profile: profile, extraArguments: device.options.extraArguments)
         args += device.options.extraArguments.filter { !$0.isEmpty }
         return LaunchPlan(executable: qemu, arguments: args, workingDirectory: paths.root, paths: paths,
                           endpoints: endpoints, bluetoothPort: btPort, shell: device.options.shell, firmwareImage: ap)
+    }
+
+    // Guest watchdogs must measure guest CPU time, excluding the host cost of
+    // software rendering and storage. Wall-clock TCG can otherwise time out
+    // best1700's miwear initialization before its worker finishes.
+    static func clockArguments(profile: DeviceProfile, extraArguments: [String]) -> [String] {
+        guard profile.chip == "best1700",
+              !extraArguments.contains(where: { $0 == "-icount" || $0.hasPrefix("-icount=") }) else {
+            return []
+        }
+        return ["-icount", "ips=130000000,align=on,sleep=on,exact-io=off"]
     }
 
     /// QEMU option values escape commas by doubling them.
