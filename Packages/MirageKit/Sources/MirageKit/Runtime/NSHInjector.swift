@@ -73,36 +73,43 @@ public enum NSHInjector {
         let want = Array(name.utf8)
         // NuttX g_builtins entries: {name, priority, stack size, main};
         // runs of at least eight in a row
-        let tables: [(Int, Int)] = img.bytes.withUnsafeBufferPointer { d in
+        let tables: [(Int, Int, Int)] = img.bytes.withUnsafeBufferPointer { d in
             func isEntry(_ s: Int) -> Bool {
                 s + 16 <= d.count && d[s + 5] == 0 && d[s + 6] == 0 && d[s + 7] == 0
                     && d[s + 10] <= 0x0F && d[s + 11] == 0 && tops.contains(d[s + 15])
+                    && d[s + 12] & 1 == 1
+                    && (d[s] | d[s + 1] | d[s + 2] | d[s + 3]) != 0
+                    && (d[s + 8] | d[s + 9] | d[s + 10]) != 0
             }
-            var out: [(Int, Int)] = []
-            var s = 0
-            while s + 16 * 8 <= d.count {
-                if !tops.contains(d[s + 15]) || d[s + 11] != 0 {
-                    s += 1
-                    continue
+            var out: [(Int, Int, Int)] = []
+            // Newer NuttX builds append metadata to builtin_s (28 bytes).
+            // Name, priority, stack size and main keep their first 16 bytes.
+            for stride in [16, 28] {
+                var s = 0
+                while s + stride * 8 <= d.count {
+                    if !tops.contains(d[s + 15]) || d[s + 11] != 0 {
+                        s += 1
+                        continue
+                    }
+                    var n = 0
+                    while isEntry(s + n * stride) { n += 1 }
+                    if n < 8 {
+                        s += 1
+                        continue
+                    }
+                    out.append((s, s + n * stride, stride))
+                    s += n * stride
                 }
-                var n = 0
-                while isEntry(s + n * 16) { n += 1 }
-                if n < 8 {
-                    s += 1
-                    continue
-                }
-                out.append((s, s + n * 16))
-                s += n * 16
             }
             return out
         }
-        for (s, end) in tables {
+        for (s, end, stride) in tables {
             var off = s + ((4 - s % 4) % 4)
             var ents: [(UInt32, UInt32)] = []
             while off + 16 <= end {
                 let nm = img.u32(at: off), main = img.u32(at: off + 12)
                 if main & 1 == 1 { ents.append((nm, main)) }
-                off += 16
+                off += stride
             }
             let aliases = img.aliases
             var usable = true
@@ -277,6 +284,16 @@ final class FirmwareLayout {
             let lma = u32(at: o), vma = u32(at: o + 4), end = u32(at: o + 8)
             if vma == 0x3C000000 && cached <= lma && lma < end && end <= cached &+ UInt32(bytes.count) {
                 copies.append(CopySection(start: Int(lma &- cached), end: Int(end &- cached), vma: vma))
+            }
+        }
+        // BEST1700 startup also copies read-only data to PSRAM using
+        // {LMA start, LMA end, VMA}. p62 4.103.055's builtin names point
+        // into that range, while their code continues to execute from XIP.
+        for o in stride(from: 0, to: min(0x4000, bytes.count - 12), by: 4) {
+            let start = u32(at: o), end = u32(at: o + 4), destination = u32(at: o + 8)
+            if cached <= start && start < end && UInt64(end) <= UInt64(cached) + UInt64(bytes.count),
+               destination >= 0x1800_0000 && destination < 0x2000_0000 {
+                aliases.append(destination &- (start &- cached))
             }
         }
         for cp in copies {

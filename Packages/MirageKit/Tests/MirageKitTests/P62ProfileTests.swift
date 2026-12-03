@@ -61,3 +61,52 @@ func p62FirmwareSelectsItsOwnProfile(product: String) async throws {
     try ImageBuilder.writeFactory(into: url, part: part, properties: props)
     #expect(try ImageBuilder.readFactory(from: url, part: part) == props)
 }
+
+@Test func p62ShellResolvesNamesCopiedToPSRAM() throws {
+    // Reproduce the startup copy table and the function-name location from
+    // p62 4.103.055 without distributing any firmware bytes.
+    var image = Data(repeating: 0, count: 0x36B100)
+    func word(_ value: UInt32, at offset: Int) {
+        var value = value.littleEndian
+        withUnsafeBytes(of: &value) { image.replaceSubrange(offset..<offset + 4, with: $0) }
+    }
+    word(0x101C0015, at: 0x64)
+    word(0x1022B518, at: 0x668)
+    word(0x1052B0D8, at: 0x66C)
+    word(0x18200000, at: 0x670)
+    let boot = Data("FLASH_BASE=0x10000000\nFLASH_NC_BASE=0x30000000\nOTA_CODE_OFFSET=0x1C0000\n".utf8)
+    image.replaceSubrange(0x36B000..<0x36B000 + boot.count, with: boot)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("mirage-p62-layout-\(UUID()).bin")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try image.write(to: url)
+    let layout = try FirmwareLayout(url: url)
+    #expect(layout.offset(of: 0x1820BA69) == 0x76F81)
+    #expect(layout.runAddr(of: 0x76F81) == 0x10236F81)
+}
+
+@Test(arguments: [16, 28]) func shellBuiltinSupportsNuttXEntrySizes(entrySize: Int) throws {
+    var image = Data(repeating: 0, count: 0x2000)
+    func word(_ value: UInt32, at offset: Int) {
+        var value = value.littleEndian
+        withUnsafeBytes(of: &value) { image.replaceSubrange(offset..<offset + 4, with: $0) }
+    }
+    word(0x101C0015, at: 0x64)
+    let boot = Data("FLASH_BASE=0x10000000\nFLASH_NC_BASE=0x30000000\nOTA_CODE_OFFSET=0x1C0000\n".utf8)
+    image.replaceSubrange(0x1F00..<0x1F00 + boot.count, with: boot)
+    for i in 0..<10 {
+        let name = Data((i == 0 ? "sh\0" : "command\(i)\0").utf8)
+        let offset = 0x900 + i * 32
+        image.replaceSubrange(offset..<offset + name.count, with: name)
+        let entry = 0x400 + i * entrySize
+        word(0x101C0000 + UInt32(offset), at: entry)
+        word(100, at: entry + 4)
+        word(4096, at: entry + 8)
+        word(0x101C1001 + UInt32(i * 4), at: entry + 12)
+    }
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("mirage-builtins-\(UUID()).bin")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try image.write(to: url)
+    let (main, name) = try NSHInjector.builtin(FirmwareLayout(url: url), "sh")
+    #expect(main == 0x101C1001)
+    #expect(name == 0x101C0900)
+}
