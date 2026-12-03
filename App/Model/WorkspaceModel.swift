@@ -13,11 +13,11 @@ enum WorkspaceLayout: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .free: return "Freeform"
-        case .row: return "Side by Side"
-        case .column: return "Stacked"
-        case .grid: return "Grid"
-        case .focus: return "Focus"
+        case .free: return "自由布局"
+        case .row: return "并排"
+        case .column: return "纵向堆叠"
+        case .grid: return "网格"
+        case .focus: return "聚焦"
         }
     }
 
@@ -50,8 +50,27 @@ struct WorkspaceState: Codable, Equatable {
     var showGrid = true
     /// Devices join the workspace when they boot.
     var autoAdd = true
+    var positionsLocked = false
     var zoom: CGFloat = 1
     var offset: CGSize = .zero
+
+    init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case tiles, layout, snapping, showGrid, autoAdd, zoom, offset, positionsLocked
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tiles = try c.decode([WorkspaceTile].self, forKey: .tiles)
+        layout = try c.decode(WorkspaceLayout.self, forKey: .layout)
+        snapping = try c.decode(Bool.self, forKey: .snapping)
+        showGrid = try c.decode(Bool.self, forKey: .showGrid)
+        autoAdd = try c.decode(Bool.self, forKey: .autoAdd)
+        zoom = try c.decode(CGFloat.self, forKey: .zoom)
+        offset = try c.decode(CGSize.self, forKey: .offset)
+        positionsLocked = try c.decodeIfPresent(Bool.self, forKey: .positionsLocked) ?? false
+    }
 }
 
 /// A snapping guide in canvas coordinates: a vertical line at `position`
@@ -173,6 +192,17 @@ final class WorkspaceModel {
     var autoAdd: Bool {
         get { state.autoAdd }
         set { update { $0.autoAdd = newValue } }
+    }
+
+    /// Locks dragging and resizing while keeping screen input active.
+    var positionsLocked: Bool {
+        get { state.positionsLocked }
+        set {
+            drag = nil
+            guides = []
+            floating = nil
+            update { $0.positionsLocked = newValue }
+        }
     }
 
     var zoom: CGFloat { state.zoom }
@@ -375,6 +405,7 @@ final class WorkspaceModel {
     // MARK: Dragging
 
     func beginMove(_ id: UUID) {
+        guard !positionsLocked else { return }
         front = id
         let ids = selection.contains(id) ? state.tiles.map(\.id).filter { selection.contains($0) } : [id]
         drag = DragSession(ids: ids, startCenters: Dictionary(uniqueKeysWithValues: ids.compactMap { i in tile(i).map { (i, $0.center) } }))
@@ -382,6 +413,7 @@ final class WorkspaceModel {
 
     /// `translation` in view points; `free` = snapping off for this move (⌘ held).
     func move(_ id: UUID, translation: CGSize, noSnap: Bool) {
+        guard !positionsLocked else { return }
         if drag == nil { beginMove(id) }
         guard let drag else { return }
         if state.layout != .free {
@@ -414,7 +446,7 @@ final class WorkspaceModel {
             guides = []
             floating = nil
         }
-        guard state.layout != .free, let viewPoint else { return }
+        guard !positionsLocked, drag != nil, state.layout != .free, let viewPoint else { return }
         // fixed layouts: drop on another cell to swap places
         let cells = fixedCells(count: state.tiles.count)
         guard let target = cells.firstIndex(where: { $0.contains(viewPoint) }),
@@ -423,6 +455,7 @@ final class WorkspaceModel {
     }
 
     func beginResize(_ id: UUID) {
+        guard !positionsLocked else { return }
         front = id
         guard let t = tile(id) else { return }
         drag = DragSession(ids: [id], startCenters: [id: t.center], startScale: t.scale, startRect: rect(of: t))
@@ -430,6 +463,7 @@ final class WorkspaceModel {
 
     /// Bottom-right corner drag; the top-left corner stays put.
     func resize(_ id: UUID, translation: CGSize, noSnap: Bool) {
+        guard !positionsLocked else { return }
         if drag == nil { beginResize(id) }
         guard let drag, state.layout == .free else { return }
         let base = baseSize(id)

@@ -2,7 +2,7 @@ import AppKit
 import MirageKit
 import SwiftUI
 
-/// Every device on the workspace at once: drag a title bar or case to
+/// Every device on the workspace at once: drag a title bar to
 /// move, the corner to resize, the empty canvas to select several; two
 /// fingers scroll the canvas, pinch zooms it. Snapping lines devices up as
 /// they move; the Arrange menu and the fixed layouts do the rest.
@@ -128,11 +128,11 @@ struct WorkspaceView: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("Empty Workspace", systemImage: "rectangle.3.group")
+            Label("工作区为空", systemImage: "rectangle.3.group")
         } description: {
-            Text("Devices appear here when they boot. Right-click a device in the sidebar and choose Show in Workspace to add one that isn’t running.")
+            Text("设备启动后会自动显示在此处。也可右键侧栏中的设备，选择“在工作区显示”。")
         } actions: {
-            Button("Add Running Devices") {
+            Button("添加运行中的设备") {
                 for (id, s) in model.sessions where s.state.isActive { model.workspace.add(id) }
             }
         }
@@ -158,6 +158,20 @@ private struct WorkspaceTileView: View {
         VStack(spacing: 0) {
             titleBar(session: session, focused: focused)
                 .frame(height: WorkspaceModel.header)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 3, coordinateSpace: .named(WorkspaceView.space))
+                        .updating($moving) { _, s, _ in s = true }
+                        .onChanged { v in
+                            lastPoint = v.location
+                            if !ws.selection.contains(device.id) && !NSEvent.modifierFlags.contains(.shift) {
+                                ws.click(device.id, extend: false)
+                            }
+                            ws.move(device.id, translation: v.translation, noSnap: NSEvent.modifierFlags.contains(.command))
+                        }
+                        .onEnded { v in ws.endMove(device.id, at: v.location) },
+                    including: ws.positionsLocked ? .subviews : .all
+                )
             DeviceChrome(profile: profile, scale: placement.scale, onButton: { button, down in
                 Task { await session.button(button.qcode, down: down) }
             }, showsButtons: false) {
@@ -178,7 +192,7 @@ private struct WorkspaceTileView: View {
                 .allowsHitTesting(false)
         }
         .overlay(alignment: .bottomTrailing) {
-            if ws.layout == .free {
+            if ws.layout == .free && !ws.positionsLocked {
                 ResizeHandle()
                     .gesture(
                         DragGesture(minimumDistance: 1, coordinateSpace: .named(WorkspaceView.space))
@@ -192,18 +206,7 @@ private struct WorkspaceTileView: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 3, coordinateSpace: .named(WorkspaceView.space))
-                .updating($moving) { _, s, _ in s = true }
-                .onChanged { v in
-                    lastPoint = v.location
-                    if !ws.selection.contains(device.id) && !NSEvent.modifierFlags.contains(.shift) {
-                        ws.click(device.id, extend: false)
-                    }
-                    ws.move(device.id, translation: v.translation, noSnap: NSEvent.modifierFlags.contains(.command))
-                }
-                .onEnded { v in ws.endMove(device.id, at: v.location) }
-        )
+
         .onChange(of: moving) { _, now in
             if !now {
                 ws.endMove(device.id, at: lastPoint)
@@ -256,39 +259,41 @@ private struct WorkspaceTileView: View {
                 } label: {
                     Image(systemName: b.symbol)
                 }
-                .help("Press \(b.title)")
+                .help("按下 \(b.title)")
                 .disabled(session.state != .running)
             }
             if !compact, let b = session.battery, session.state.isActive {
                 Image(systemName: BatteryControl.symbol(level: b.level, charging: b.charging))
                     .foregroundStyle(.secondary)
-                    .help("\(b.level)%\(b.charging ? ", charging" : "")")
+                    .help("\(b.level)%\(b.charging ? "，充电中" : "")")
             }
             Button {
                 session.state.isActive ? model.shutdown(device.id) : model.boot(device.id)
             } label: {
                 Image(systemName: session.state.isActive ? "stop.fill" : "play.fill")
             }
-            .help(session.state.isActive ? "Shut Down" : "Boot")
+            .help(session.state.isActive ? "关机" : "启动")
             .disabled(session.state == .stopping || model.deviceJobs[device.id] != nil)
             Button {
                 model.workspace.remove([device.id])
             } label: {
                 Image(systemName: "xmark")
             }
-            .help("Remove from Workspace (keeps running)")
+            .help("从工作区移除（继续运行）")
         }
     }
 
     @ViewBuilder
     private func menu(_ session: DeviceSession) -> some View {
-        Button(session.state.isActive ? "Shut Down" : "Boot") {
+        Button(session.state.isActive ? "关机" : "启动") {
             session.state.isActive ? model.shutdown(device.id) : model.boot(device.id)
         }
-        Button("Restart") { model.restart(device.id) }.disabled(!session.state.isActive)
+        Button("重新启动") { model.restart(device.id) }.disabled(!session.state.isActive)
         Divider()
-        Button("Bring to Front") { model.workspace.click(device.id, extend: false) }
-        Button("Remove from Workspace") { model.workspace.remove([device.id]) }
+        Toggle("锁定设备位置", isOn: Binding(get: { model.workspace.positionsLocked },
+                                            set: { model.workspace.positionsLocked = $0 }))
+        Button("置于顶层") { model.workspace.click(device.id, extend: false) }
+        Button("从工作区移除") { model.workspace.remove([device.id]) }
     }
 
     private func color(_ s: DeviceSession.State) -> Color {
@@ -318,7 +323,7 @@ private struct ResizeHandle: View {
                     NSCursor.pop()
                 }
             }
-            .help("Drag to resize (⌘ turns snapping off)")
+            .help("拖动调整大小（按住 ⌘ 关闭吸附）")
     }
 }
 
