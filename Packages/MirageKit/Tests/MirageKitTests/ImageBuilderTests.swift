@@ -135,3 +135,29 @@ import Testing
     #expect(plan.call == 0x0c4c3002)
     #expect(plan.spawn == 0x0c4c96f4)
 }
+
+@Test(arguments: ["随便命名的固件", "backup", "firmware with spaces"]) func renamedFirmwareImport(name: String) async throws {
+    let fm = FileManager.default
+    let tmp = fm.temporaryDirectory.appendingPathComponent("mirage-renamed-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: tmp) }
+    let source = tmp.appendingPathComponent(name)
+    try fm.createDirectory(at: source, withIntermediateDirectories: true)
+    let ap = Data("CHIP=best1502p\nro.build.version=4.100.087\nmiwear.watch.q65\0miwear.watch.q65gl\0".utf8)
+    try ap.write(to: source.appendingPathComponent("vela_ap.bin"))
+    let library = try MirageLibrary(root: tmp.appendingPathComponent("Library"))
+    let fw = try await FirmwareImporter(library: library).importPackage(at: source)
+    #expect(fw.product == "miwear.watch.q65")
+    #expect(fw.version == "4.100.087")
+    #expect(try Data(contentsOf: library.firmwareDirectory(fw.id).appendingPathComponent("vela_ap.bin")) == ap)
+}
+
+@Test func firmwareWithoutImagesStillFails() async throws {
+    let fm = FileManager.default
+    let tmp = fm.temporaryDirectory.appendingPathComponent("mirage-invalid-\(UUID().uuidString)")
+    try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: tmp) }
+    let library = try MirageLibrary(root: tmp.appendingPathComponent("Library"))
+    await #expect(throws: (any Error).self) {
+        try await FirmwareImporter(library: library).importPackage(at: tmp)
+    }
+}

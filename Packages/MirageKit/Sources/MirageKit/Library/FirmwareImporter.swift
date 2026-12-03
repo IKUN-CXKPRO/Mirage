@@ -73,8 +73,10 @@ public struct FirmwareImporter: Sendable {
         // Official downloads also use <hash>_upd_<product>; match the AP image
         // so shared regional images don't force the user to rename the package.
         let namedProduct = info.products.first { base.hasSuffix("_upd_\($0)") }
-        guard let product = parsed?.product ?? namedProduct ?? (info.products.count == 1 ? info.products.first : nil) else {
-            throw MirageError.invalid("Cannot tell which product this firmware is for (name the package <product>_v<version>_full_<hash>)")
+        // A filename is only a hint for shared regional images, never a requirement.
+        let hintedProduct = parsed.flatMap { info.products.contains($0.product) ? $0.product : nil }
+        guard let product = namedProduct ?? hintedProduct ?? info.products.first ?? parsed?.product else {
+            throw MirageError.invalid("固件中未找到机型信息，请确认导入的是完整固件包")
         }
         let version = info.version ?? parsed?.version ?? "unknown"
         let id = parsed != nil ? base : "\(product)_v\(version)_full_imported"
