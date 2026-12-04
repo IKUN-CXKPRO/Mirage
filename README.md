@@ -42,6 +42,20 @@
    xcodebuild -project Mirage.xcodeproj -scheme Mirage -configuration Debug build
    ```
 
+
+（全量编译）
+cd /Users/ikun_cxkpro/Mirage && \
+make -C External/qemu-miwear/build clean && \
+make qemu && \
+xcodebuild \
+  -project Mirage.xcodeproj \
+  -scheme Mirage \
+  -configuration Debug \
+  -derivedDataPath .scratch/xcode-build \
+  -clonedSourcePackagesDirPath .scratch/xcode-packages \
+  CODE_SIGNING_ALLOWED=NO \
+  clean build
+
 4. **运行**：
    直接在 Xcode 打开 `Mirage.xcodeproj` 运行，或运行构建产物：
    ```bash

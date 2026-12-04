@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Mirage}",
+            "name": "Debug Mirage",
+            "target": "Mirage",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug Mirage"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:Mirage}",
+            "name": "Release Mirage",
+            "target": "Mirage",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release Mirage"
+        }
+    ]
+}
