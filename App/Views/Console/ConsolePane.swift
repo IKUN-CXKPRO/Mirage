@@ -62,8 +62,10 @@ struct ConsolePane: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         TerminalHost(controller: terminal, session: session)
+                            .id(session.deviceID)
                         Divider()
                         CommandBar(session: session, terminal: terminal)
+                            .id(session.deviceID)
                     }
                     if showCommands {
                         Divider()
@@ -154,7 +156,10 @@ final class TerminalController: NSObject, ObservableObject, TerminalViewDelegate
 
     nonisolated func send(source: TerminalView, data: ArraySlice<UInt8>) {
         let d = Data(data)
-        MainActor.assumeIsolated { session?.sendConsole(d) }
+        MainActor.assumeIsolated {
+            guard source === activeView else { return }
+            session?.sendConsole(d)
+        }
     }
 
     nonisolated func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {}
@@ -184,12 +189,12 @@ private struct TerminalHost: NSViewRepresentable {
         view.nativeForegroundColor = NSColor(white: 0.9, alpha: 1)
         view.caretColor = .systemGreen
         view.optionAsMetaKey = false
-        controller.attach(view, session: session)
+        context.coordinator.attach(view, session: session)
         return view
     }
 
     func updateNSView(_ view: TerminalView, context: Context) {
-        controller.attach(view, session: session)
+        context.coordinator.attach(view, session: session)
     }
 
     static func dismantleNSView(_ view: TerminalView, coordinator: TerminalController) {

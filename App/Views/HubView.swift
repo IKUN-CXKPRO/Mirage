@@ -71,6 +71,7 @@ struct HubView: View {
                 if showConsole, let d = model.device(model.selection) {
                     DrawerHandle(height: $consoleHeight)
                     ConsolePane(device: d)
+                        .id(d.id)
                         .frame(height: consoleHeight)
                 }
             }
@@ -91,6 +92,7 @@ struct HubView: View {
                 if showConsole {
                     DrawerHandle(height: $consoleHeight)
                     ConsolePane(device: d)
+                        .id(d.id)
                         .frame(height: consoleHeight)
                 }
             }
