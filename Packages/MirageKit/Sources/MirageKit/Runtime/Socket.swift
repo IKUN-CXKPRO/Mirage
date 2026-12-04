@@ -153,26 +153,39 @@ public struct DeviceEndpoints: Codable, Hashable, Sendable {
     }
 
     /// Free loopback ports (hosts without unix sockets).
-    public static func loopback() throws -> DeviceEndpoints {
+    public static func loopback(preferred: DeviceEndpoints? = nil) throws -> DeviceEndpoints {
         var taken = Set<Int>()
-        func port() throws -> Int {
+        func port(_ previous: QEMUEndpoint? = nil) throws -> Int {
+            if case .tcp(let p) = previous, (1...65535).contains(p),
+               !taken.contains(p), isLoopbackPortFree(p) {
+                taken.insert(p)
+                return p
+            }
             for _ in 0..<20 {
                 if let p = freeLoopbackPort(), !taken.contains(p) { taken.insert(p); return p }
             }
             throw MirageError.io("No free loopback port")
         }
-        guard let display = (0..<100).first(where: { !taken.contains(5900 + $0) && isLoopbackPortFree(5900 + $0) }) else {
+        let preferredDisplay: Int?
+        if case .tcp(let p) = preferred?.vnc, (5900...5999).contains(p), isLoopbackPortFree(p) {
+            preferredDisplay = p - 5900
+        } else { preferredDisplay = nil }
+        guard let display = preferredDisplay ?? (0..<100).first(where: { !taken.contains(5900 + $0) && isLoopbackPortFree(5900 + $0) }) else {
             throw MirageError.io("No free VNC display on 127.0.0.1")
         }
         taken.insert(5900 + display)
-        return DeviceEndpoints(qmp: .tcp(try port()), qmpAux: .tcp(try port()), vnc: .tcp(5900 + display),
-                               console: .tcp(try port()), gdb: .tcp(try port()))
+        return DeviceEndpoints(qmp: .tcp(try port(preferred?.qmp)), qmpAux: .tcp(try port(preferred?.qmpAux)), vnc: .tcp(5900 + display),
+                               console: .tcp(try port(preferred?.console)), gdb: .tcp(try port(preferred?.gdb)))
     }
 
     /// What a boot on this host uses.
     public static func forHost(_ paths: DevicePaths) throws -> DeviceEndpoints {
         #if os(Windows)
-        return try loopback()
+        let cache = paths.root.appendingPathComponent("ports.json")
+        let previous = (try? Data(contentsOf: cache)).flatMap { try? JSONDecoder().decode(DeviceEndpoints.self, from: $0) }
+        let endpoints = try loopback(preferred: previous)
+        try JSONEncoder().encode(endpoints).write(to: cache, options: .atomic)
+        return endpoints
         #else
         return unix(paths)
         #endif
@@ -405,6 +418,12 @@ private func bindLoopback(port: Int) -> Int? {
     let fd = tcpSocket()
     guard fd != invalidSocket else { return nil }
     defer { closeNative(fd) }
+    // Match QEMU's listener: a recently closed connection in TIME_WAIT
+    // does not occupy the listening port. A live listener still rejects bind.
+    #if !os(Windows)
+    var reuse: Int32 = 1
+    _ = setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
+    #endif
     var addr = loopbackAddress(port: port)
     let r = withSockaddr(&addr) { ptr, len in
         #if os(Windows)

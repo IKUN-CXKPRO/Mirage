@@ -188,7 +188,7 @@ public struct RuntimeOptions: Codable, Hashable, Sendable {
     public var shell: Bool
     /// Serve the band's Bluetooth radio to a peer host (companion core) on TCP.
     public var bluetoothBridge: Bool
-    /// TCP port of the Bluetooth bridge; 0 picks a free one at boot.
+    /// TCP port of the Bluetooth bridge; 0 selects a free port on first boot; the selected port is saved and reused.
     public var bluetoothPort: Int
     /// Extra QEMU arguments, one per element.
     public var extraArguments: [String]
