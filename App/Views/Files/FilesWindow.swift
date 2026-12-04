@@ -23,7 +23,6 @@ struct FilesWindow: View {
                 let b = FileBrowser(deviceID: device.id, model: model)
                 b.openFile = { NSWorkspace.shared.open($0) }
                 browser = b
-                await b.reloadSources()
             }
         }
     }

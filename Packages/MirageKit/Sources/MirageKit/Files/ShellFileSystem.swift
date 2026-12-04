@@ -47,7 +47,7 @@ public final class ShellFileSystem: GuestFileSystem {
 
     /// Sends `text` and collects console output until `marker` shows up.
     private func exchange(_ text: String, until marker: Data, timeout: TimeInterval,
-                          onData: ((Int) -> Void)? = nil) async throws -> Data {
+                          onData: ((Int) -> Void)? = nil, after prefix: Data? = nil) async throws -> Data {
         guard session.consoleConnected else { throw MirageError.process("The console is not connected") }
         var buffer = Data()
         var finished = false
@@ -58,7 +58,11 @@ public final class ShellFileSystem: GuestFileSystem {
             buffer.append(data)
             lastData = Date()
             onData?(buffer.count)
-            if !finished, buffer.range(of: marker, in: searchFrom..<buffer.count) != nil {
+            let start = prefix.flatMap { buffer.range(of: $0)?.upperBound }
+            let matched = prefix == nil
+                ? buffer.range(of: marker, in: searchFrom..<buffer.count) != nil
+                : start.map { buffer.range(of: marker, in: $0..<buffer.count) != nil } ?? false
+            if !finished, matched {
                 finished = true
                 continuation?.resume()
                 continuation = nil
@@ -90,19 +94,26 @@ public final class ShellFileSystem: GuestFileSystem {
         if let prompt { return prompt }
         let nonce = Self.nonce()
         let marker = Data("\r\n\(nonce)\r\n".utf8)
-        _ = try await exchange("echo \(nonce)\r", until: marker, timeout: 10)
-        try await Task.sleep(nanoseconds: 150_000_000)
-        let history = session.consoleHistory.data
-        guard let r = history.range(of: marker, options: .backwards) else { throw MirageError.process("The device's shell did not answer") }
-        let tail = String(decoding: history[r.upperBound...], as: UTF8.self)
-        let pattern = try NSRegularExpression(pattern: "^[A-Za-z0-9_.-]{1,16}> (\\x1b\\[K)?")
+        // Wait for the prompt in the same exchange. An echo response may
+        // arrive in an earlier UART packet; a fixed delay and shared history
+        // can race with slow guests or another console command.
+        let raw = try await exchange("echo \(nonce)\r", until: Data("> ".utf8), timeout: 10, after: marker)
+        let p = try Self.prompt(after: marker, in: raw)
+        prompt = p
+        return p
+    }
+
+    static func prompt(after marker: Data, in raw: Data) throws -> Data {
+        guard let r = raw.range(of: marker) else {
+            throw MirageError.process("The device's shell did not answer")
+        }
+        let tail = String(decoding: raw[r.upperBound...], as: UTF8.self)
+        let pattern = try NSRegularExpression(pattern: #"(?m)^[A-Za-z0-9_.-]{1,16}> (\x1b\[K)?"#)
         guard let m = pattern.firstMatch(in: tail, range: NSRange(tail.startIndex..., in: tail)),
               let range = Range(m.range, in: tail) else {
             throw MirageError.process("The device's shell prompt was not recognized")
         }
-        let p = Data(tail[range].utf8)
-        prompt = p
-        return p
+        return Data(tail[range].utf8)
     }
 
     /// Runs one command line; returns its raw output.

@@ -98,7 +98,7 @@ final class FileBrowser {
                 try await shell.connect()
             } catch {
                 source = nil
-                notice = "This firmware has no console to run commands on, so its files can only be opened while the device is shut down."
+                notice = "连接设备 Shell 失败：\(error.localizedDescription)\n请稍后刷新重试；也可关闭设备后浏览存储镜像。"
                 return
             }
             self.shell = shell
