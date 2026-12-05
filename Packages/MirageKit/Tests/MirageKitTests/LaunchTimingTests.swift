@@ -1,7 +1,7 @@
 import Testing
 @testable import MirageKit
 
-@Test(arguments: [DeviceProfile.o62lte, .q63, .p62, .r62])
+@Test(arguments: [DeviceProfile.q63, .p62, .r62])
 func watchBootUsesGuestInstructionTime(profile: DeviceProfile) {
     #expect(LaunchPlan.clockArguments(profile: profile, extraArguments: []) ==
             ["-icount", "ips=130000000,align=on,sleep=on,exact-io=off"])
@@ -14,10 +14,7 @@ func explicitGuestClockIsPreserved(arguments: [String]) {
     }
 }
 
-@Test func bandKeepsExistingClockMode() {
-    #expect(LaunchPlan.clockArguments(profile: .p67, extraArguments: []).isEmpty)
-}
-
-@Test func s4ESIMPreservesExplicitAccelerator() {
-    #expect(LaunchPlan.clockArguments(profile: .o62lte, extraArguments: ["-accel", "tcg,thread=multi"]).isEmpty)
+@Test(arguments: [DeviceProfile.p67, .o62lte])
+func devicesKeepWallClockTiming(profile: DeviceProfile) {
+    #expect(LaunchPlan.clockArguments(profile: profile, extraArguments: []).isEmpty)
 }
