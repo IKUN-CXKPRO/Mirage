@@ -383,6 +383,10 @@ public enum ImageBuilder {
         try fh.write(contentsOf: gptHeader(my: nsect - 1, alt: 1, first: 34, last: nsect - 34, entries: nsect - 33, crc: tcrc, disk: disk))
 
         try writePartitions(parts, into: fh, progress: progress)
+        for blank in spec.blank where blank.format == .exfat {
+            guard let part = parts.first(where: { $0.name == blank.name && $0.source == nil }) else { continue }
+            try ExFATFormatter.format(fh, offset: UInt64(part.offset), size: UInt64(part.size))
+        }
         try fh.close()
         try replace(url, with: tmp)
         progress?(1, "eMMC ready")

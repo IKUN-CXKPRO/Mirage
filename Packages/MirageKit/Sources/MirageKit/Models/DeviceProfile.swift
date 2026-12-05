@@ -240,16 +240,20 @@ public struct EMMCSpec: Codable, Hashable, Sendable {
     public var sizeGiB: Int
     /// romfs partitions, each filled from vela_<name>.bin.
     public var romfs: [String]
-    /// Partitions the firmware formats itself (mount -o autoformat), MiB.
+    /// Writable partitions, formatted by the firmware unless specified.
     public var blank: [Blank]
 
     public struct Blank: Codable, Hashable, Sendable {
         public var name: String
         public var mib: Int
+        public var format: Format?
 
-        public init(name: String, mib: Int) {
+        public enum Format: String, Codable, Hashable, Sendable { case exfat }
+
+        public init(name: String, mib: Int, format: Format? = nil) {
             self.name = name
             self.mib = mib
+            self.format = format
         }
     }
 
@@ -297,7 +301,8 @@ public extension DeviceProfile {
             emmc: .init(sizeGiB: 4,
                         romfs: ["vendor", "system", "app", "misc", "i18n", "font",
                                 "watchface", "quickapp", "cp", "audio"],
-                        blank: [.init(name: "nv", mib: 32), .init(name: "data", mib: 1024),
+                        blank: [.init(name: "nv", mib: 32, format: .exfat),
+                                .init(name: "data", mib: 1024, format: .exfat),
                                 .init(name: "userlog", mib: 64)]),
             factory: .init(flash: .sensorNOR, offset: 0x3BF000, blockSize: 4096,
                            blockCount: 64, ioSize: 256, diskVersion: 0x00020000)),
