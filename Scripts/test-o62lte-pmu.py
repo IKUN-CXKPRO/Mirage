@@ -73,8 +73,9 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             for control, expected in ((0, 0), (0x1000, 0x5000),
                                       (0x2000, 0xa000), (0x3000, 0xf000),
                                       (0xc000, 0)):
-                command(f'writel 0x5000008c {control:#x}')
-                assert command('readl 0x5000008c') == expected
+                for base in (0x50000000, 0x58000000):
+                    command(f'writel {base + 0x8c:#x} {control:#x}')
+                    assert command(f'readl {base + 0x8c:#x}') == expected
             # The legacy TEE reads JEDEC ID using quad sampling of two
             # serial dies: eight FIFO bytes per ID byte, IO1 on each die.
             command('writel 0x50190204 0xc0000')
