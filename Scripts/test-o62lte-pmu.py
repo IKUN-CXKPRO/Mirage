@@ -15,7 +15,7 @@ qemu = sys.argv[2] if len(sys.argv) > 2 else 'External/qemu-miwear/build/qemu-sy
 with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
     endpoint = directory + '/qtest'
     process = subprocess.Popen([
-        qemu, '-M', 'miwear,profile=o62lte', '-kernel', sys.argv[1], '-S',
+        qemu, '-M', 'miwear,profile=o62lte', '-kernel', sys.argv[1], '-accel', 'qtest',
         '-display', 'none', '-serial', 'null', '-monitor', 'none',
         '-qtest', 'unix:' + endpoint + ',server=on,wait=off',
     ], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
