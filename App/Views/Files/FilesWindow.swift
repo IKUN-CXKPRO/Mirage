@@ -197,11 +197,11 @@ private struct FilesContent: View {
                 Text(e.isDirectory ? "—" : Format.bytes(e.size)).foregroundStyle(.secondary).monospacedDigit()
             }
             .width(min: 70, ideal: 90)
-            TableColumn("Permissions") { e in
+            TableColumn("权限") { e in
                 Text(e.mode ?? "").font(.callout.monospaced()).foregroundStyle(.secondary)
             }
             .width(min: 90, ideal: 110)
-            TableColumn("Modified") { e in
+            TableColumn("修改时间") { e in
                 Text(e.modified.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "").foregroundStyle(.secondary)
             }
             .width(min: 90, ideal: 150)
