@@ -312,7 +312,7 @@ public extension DeviceProfile {
         consoleUART: 0,
         defaults: .init(didPrefix: "1600", psnPrefix: "QEMU1600"),
         accent: "#F2A65A",
-        notes: "Experimental BEST1600 AP/CP bootstrap with NSH and eMMC. TEE, RPMsg services, display bring-up, touch, audio and modem remain incomplete; desktop boot is not supported yet.",
+        notes: "BEST1600 with stock 3.202.79 desktop boot, NSH, eMMC, GPU, touch, crown and side button. Audio DSP, modem and physical sensor peripherals remain experimental.",
         builtin: true)
 
     /// Xiaomi Watch S5: board "q63" (best1700, Cortex-M55 + TEE, cp and sensor cores).

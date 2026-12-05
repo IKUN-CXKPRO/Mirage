@@ -1,9 +1,10 @@
 # Xiaomi Watch S4 eSIM：3.202.79 适配记录
 
-状态：**实验性 profile，可启动 AP/CP 和 AP 的 NSH；尚不能进入手表桌面。**
+**原版 3.202.79 已验证首次启动、完成教程、显示表盘、触摸及两个物理键。**
+音频 DSP、蜂窝调制解调器及实体传感器外设仍为实验性支持。
 
 产品 `mijia.watch.o62lte`，Mirage profile / QEMU board 均为 `o62lte`。
-它使用 BEST1600，不能作为 BEST1700 的 S5/S6 别名处理。
+它使用 BEST1600，AP、BTH 和传感器核使用各自的总线与中断配置。
 
 ## 固件证据
 
@@ -19,7 +20,11 @@ AP SHA-256：`19c3b196413213acdb4d9fab7d902fcf5e3bae0f4dc17759d6368981c98c0703`�
 | UART | AP UART0 `0x5000B000` / IRQ 23；UART1 `0x5000C000` / IRQ 32 |
 | 定时器 | AP AON `0x40083000` / IRQ 30、31；SYS `0x50002000` / IRQ 72、25；FAST `0x50003000` / IRQ 26、27 |
 | eMMC | SDHCI `0x50150000` / IRQ 19（`sdhci_platform_init`：`0x2C860262`） |
-| 显示 | 466×466 圆屏，ICNA3311，LCDC `0x501C0000` / IRQ 12；DSI `0x501F0000` |
+| 显示 | 466×466 圆屏，ICNA3311，LCDC `0x501C0000` / IRQ 0；DSI `0x501F0000` |
+| GPU | VGLite `0x501E0000` / IRQ 13，ID `0x265`、revision `0x1001`、customer `0x40C` |
+| 触摸 | AP I2C1，地址 `0x5A`，CST9217，GPIO 36 / NVIC 44，PMU reset 137 |
+| 按键 | active-low PMU GPIO 117 / 118，Mirage 的表冠 / 下键 |
+| SysTick | 三个核的低频参考时钟均为 16384 Hz |
 | TE | HAL 返回 GPIO 47；BEST1600 bank 1 从引脚 24 开始，因此对应 bank 1 bit 23 |
 | GPIO | `0x40081000`、`0x50011000`、`0x50020000`，共享 IRQ 22；仅 AON bank 经 PSC `+0xFC/+0x108` 路由 |
 | CP | BTH Cortex-M33，入口跳板 `0x14000010`，启动目标 `0x140E52B5`，MSP `0x205D0BC0` |
@@ -44,27 +49,52 @@ Mirage 将这些文件写入 GPT 分区；`cp/audio` 是核镜像，并非 romfs
 - QEMU MMIO 检查覆盖 GPIO RAW 状态的 INTEN 门控、DCS `0A/0F` 响应及 SDHCI 能力寄存器。
 - MirageKit 37 项测试通过；QEMU 和 macOS App Debug 构建通过。
 
-## 尚未完成的启动链
+## 启动与交互
 
-目前直接从非安全 AP 启动，**尚未执行包内的签名 v4 TEE**。
-AP/CP 均有任务运行，但 RPMsg 资源表仍未完成初始化，`rptun dump` 显示
-`Remote: cp headrx 0`，AP 的 RTC/property 等远程服务会等待 CP。
-能够离线读取 CP 工厂数据不等于 AP 的远程 `/misc` 服务已经可用。
+签名 v4 TEE、AP、BTH 和传感器核均已执行。AP/CP、AP/SENS、
+CP/SENS 的双向邮箱按各自固件布局连接，远程 property 和 /misc 服务可用。
+BTH 的 AON timer 两个通道共用 IRQ 46。LCDC frame-done IRQ 0、
+GPIO TE、DSI 状态读回和 CST9217 metadata 已按该版本固件配置。
 
-LCDC/DSI 和 GPIO TE 已接入，但显示线程仍记录 `no te signal happend`、
-ESD 恢复和休眠，截图为黑屏。尚未验证 GPU、触摸、物理按键、蓝牙、
-音频、传感器、蜂窝调制解调器或桌面操作。profile 暂不提供未经验证的按键映射。
-CMU 目前复用部分 BEST1700 寄存器模型，仍需逐项核对 BEST1600 的区别。
+隔离 Library 中的全新设备已完成中文教程、显示原厂表盘。完成教程后重启，
+可唤醒表盘并继续操作。表冠可以唤醒和打开应用列表，下键可以打开控制中心。
+界面存在正常的超时熄屏行为。
 
-后续应先执行并完善 TEE 的共享内存及 RPMsg 初始化，然后验证 AP/CP
-握手、RTC/property 服务，再解决显示 TE 和 GPU；不能将目前状态描述为完整机型支持。
+## 卡顿修复与测量
+
+- 三个核的 SysTick 使用 16384 Hz 参考时钟，避免将约 1 ms 的重载值接到 208 MHz。
+- MCU、BTH、SENS 的 LPU 控制位 12/13 对应状态位 14/15。
+  补齐时钟切换就绪状态后，各核可以执行 WFI，消除了休眠前反复轮询至超时的问题。
+  BTH 睡眠函数位于 `00502B94`，SENS 的 LPU 初始化位于 `0068017C`。
+- eMMC CMD18/CMD25 在单个块内批量复制数据，保留块计数、STOP、
+  分区选择与每块地址检查。此前每个字节都重新进入磁盘及协程层。
+- `o62lte` 默认使用多线程 TCG 和实际时间。移除了启动排障期间使用的
+  `-icount ips=130000000`，界面动画与系统计时按实际时间运行。
+
+本机隔离设备连续滑动测试中，指令计时模式约 32.3 帧/秒，
+默认实际时间模式约 52.8 帧/秒。后者 6.82 秒内记录了 360 次 LCDC 帧提交，
+虚拟时间经过 6.82 秒。GPU 提交的宿主耗时 P95 为 183 微秒，最大约 1.00 毫秒。
+这些数值来自 QEMU 的 `bes_lcdc_frame` 和 `vsi_vglite_stats`，
+实际帧率会随宿主负载和页面变化。
+
+GPIO/PMU/NOR/PSRAM/LCDC/三组邮箱的回归脚本为
+`Scripts/test-o62lte-pmu.py`。eMMC 回归脚本为
+`Scripts/test-emmc-multiblock.py`，覆盖 CMD23 / STOP、跨块 ADMA 描述符、
+64 KiB 描述符以及磁盘内容读写比对。
+
+## 后续外设适配
+
+音频 DSP、蜂窝调制解调器和部分传感器仍缺少完整硬件模型。
+传感器核启动和跨核通信已验证，实际 I2C 传感器、燃料计及充电芯片的
+数值和功能还需要逐项实现。蓝牙控制器使用仿真的 HCI 接口，
+真实无线通信仍需按具体功能验证。
 
 ## 本机完整构建
 
 在 Mirage 根目录执行：
 
 ```sh
-make -C External/qemu-miwear/build -j"$(sysctl -n hw.ncpu)" qemu-system-arm
+make qemu
 swift test --package-path Packages/MirageKit --scratch-path .scratch/kit-build
 xcodebuild -project Mirage.xcodeproj -scheme Mirage -configuration Debug \
   -derivedDataPath .scratch/xcode-build \
@@ -72,4 +102,5 @@ xcodebuild -project Mirage.xcodeproj -scheme Mirage -configuration Debug \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-该命令使用当前已配置的 QEMU build 目录。构建通过不代表固件已进入桌面。
+QEMU 构建脚本会在缺少 build 配置时执行 configure。App 产物位于
+`.scratch/xcode-build/Build/Products/Debug/Mirage.app`，包含编译后的 QEMU。
