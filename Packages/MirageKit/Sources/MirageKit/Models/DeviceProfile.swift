@@ -295,7 +295,10 @@ public extension DeviceProfile {
         chip: "best1600", qemuBoard: "o62lte",
         productPrefixes: ["mijia.watch.o62lte"],
         screen: .init(width: 466, height: 466, shape: .circle),
-        buttons: [],
+        buttons: [
+            .init(id: "home", title: "Crown", qcode: "home", placement: .crown, symbol: "digitalcrown.horizontal.press"),
+            .init(id: "down", title: "Side Button", qcode: "pgdn", placement: .rightLower, symbol: "button.horizontal.top.press"),
+        ],
         storage: .init(
             mainNOR: false, sensorNORSize: 0x400000,
             emmc: .init(sizeGiB: 4,
