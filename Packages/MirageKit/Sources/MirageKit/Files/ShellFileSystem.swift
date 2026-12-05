@@ -20,7 +20,8 @@ public final class ShellFileSystem: GuestFileSystem {
     /// Lines NSH accepts: CONFIG_NSH_LINELEN and argument count limits of
     /// the firmware builds.
     private static let maxLine = 160
-    private static let maxArgs = 20
+    private var printfArgumentLimit: Int?
+    private var printfEscapeBackslashes: Int?
 
     /// `unstatable`: directories listed by name only (see
     /// DeviceFiles.unstatableDirectories).
@@ -128,19 +129,28 @@ public final class ShellFileSystem: GuestFileSystem {
         guard let next = raw.range(of: Data("echo \(nonce)\r\n".utf8), in: start..<raw.endIndex) else {
             throw MirageError.process("Unexpected console output")
         }
-        var end = next.lowerBound
-        if raw[start..<end].suffix(prompt.count) == prompt { end -= prompt.count }
-        return raw.subdata(in: start..<end)
+        return Self.removingPrompt(from: raw.subdata(in: start..<next.lowerBound), prompt: prompt)
+    }
+
+    static func removingPrompt(from output: Data, prompt: Data) -> Data {
+        let clear = Data("\u{1b}[K".utf8)
+        let plain = prompt.suffix(clear.count) == clear ? Data(prompt.dropLast(clear.count)) : prompt
+        // UART packets may split the prompt from its optional clear-to-EOL.
+        // Do not depend on which part arrived when learnPrompt completed.
+        for suffix in [plain + clear, plain] where output.suffix(suffix.count) == suffix {
+            return Data(output.dropLast(suffix.count))
+        }
+        return output
     }
 
     /// Syslog lines some firmwares print on the console (Band 9 Pro).
     private static let logLine = try! NSRegularExpression(pattern: "(?m)^.*\\[\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d\\] \\[.*\\n?")
 
-    private func text(_ line: String) async throws -> String {
+    private func text(_ line: String, allowShellErrors: Bool = false) async throws -> String {
         let out = try await command(line)
         var s = String(decoding: out, as: UTF8.self).replacingOccurrences(of: "\r", with: "")
         s = Self.logLine.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: "")
-        if let err = s.split(separator: "\n").first(where: { $0.hasPrefix("nsh: ") }) {
+        if !allowShellErrors, let err = s.split(separator: "\n").first(where: { $0.hasPrefix("nsh: ") }) {
             throw MirageError.process(String(err.dropFirst(5)))
         }
         return s
@@ -251,7 +261,7 @@ public final class ShellFileSystem: GuestFileSystem {
     private static let metacharacters: Set<UInt8> = Set("\"\\$`<>|&;#'".utf8)
 
     /// printf argument lists, each fitting one NSH command line.
-    static func printfLines(_ data: Data, target: String) -> [String] {
+    static func printfLines(_ data: Data, target: String, maxArguments: Int = 6, escapeBackslashes: Int = 1) -> [String] {
         let quotedTarget = quote(target)
         var lines: [String] = []
         var args: [String] = []
@@ -275,29 +285,89 @@ public final class ShellFileSystem: GuestFileSystem {
         for b in data {
             let safe = b >= 0x20 && b < 0x7F && !Self.metacharacters.contains(b)
             if safe {
-                if length + run.count + 3 >= budget || args.count + 1 >= maxArgs { flushLine() }
+                if length + run.count + 3 >= budget || args.count + 1 > maxArguments { flushLine() }
                 run.append(Character(UnicodeScalar(b)))
             } else {
                 flushRun()
-                if length + 7 >= budget || args.count + 1 >= maxArgs { flushLine() }
-                args.append(String(format: "\\\\x%02x", b))
-                length += 7
+                let argument = String(repeating: "\\", count: escapeBackslashes) + String(format: "x%02x", b)
+                if length + argument.count + 1 >= budget || args.count + 1 > maxArguments { flushLine() }
+                args.append(argument)
+                length += argument.count + 1
             }
         }
         flushLine()
         return lines
     }
 
+    private func checkedUploadCommand(_ line: String) async throws {
+        guard line.utf8.count < Self.maxLine else {
+            throw MirageError.io("The upload path exceeds the device's shell line limit")
+        }
+        _ = try await text(line)
+    }
+
+    private func uploadEscapeBackslashes() async throws -> Int {
+        if let printfEscapeBackslashes { return printfEscapeBackslashes }
+        // Some NSH builds unescape arguments before cmd_printf, others pass
+        // them through. Probe an ASCII byte without creating a guest file.
+        for count in 1...2 {
+            let escape = String(repeating: "\\", count: count) + "x41"
+            let output = try await text("printf \(escape)")
+            if output.trimmingCharacters(in: .whitespacesAndNewlines) == "A" {
+                printfEscapeBackslashes = count
+                return count
+            }
+        }
+        throw MirageError.process("The device's printf does not support binary escapes")
+    }
+
+    private func uploadArgumentLimit() async throws -> Int {
+        if let printfArgumentLimit { return printfArgumentLimit }
+        var lower = 1
+        var upper = 20
+        var supported = 0
+        while lower <= upper {
+            let count = (lower + upper) / 2
+            let arguments = Array(repeating: "\"x\"", count: count).joined(separator: " ")
+            let output = try await text("printf \(arguments) > \"/dev/null\"", allowShellErrors: true)
+            if output.contains("too many arguments") {
+                upper = count - 1
+            } else {
+                if let error = output.split(separator: "\n").first(where: { $0.hasPrefix("nsh: ") }) {
+                    throw MirageError.process(String(error))
+                }
+                supported = count
+                lower = count + 1
+            }
+        }
+        guard supported > 0 else { throw MirageError.process("The device's printf cannot accept upload data") }
+        printfArgumentLimit = supported
+        return supported
+    }
+
     public func write(_ path: String, data: Data, progress: (@Sendable (Double) -> Void)?) async throws {
         try await serialized {
-            if data.isEmpty {
-                _ = try await self.text("echo -n \"\" > \(Self.quote(path))")
-                return
-            }
-            let lines = Self.printfLines(data, target: path)
-            for (i, line) in lines.enumerated() {
-                _ = try await self.text(line)
-                progress?(Double(i + 1) / Double(lines.count))
+            let limit = try await self.uploadArgumentLimit()
+            let escapes = try await self.uploadEscapeBackslashes()
+            let temporary = GuestPath.join(GuestPath.parent(path), ".mirage-upload-" + Self.nonce())
+            do {
+                if data.isEmpty {
+                    try await self.checkedUploadCommand("echo -n \"\" > \(Self.quote(temporary))")
+                } else {
+                    let lines = Self.printfLines(data, target: temporary, maxArguments: limit, escapeBackslashes: escapes)
+                    for (index, line) in lines.enumerated() {
+                        try await self.checkedUploadCommand(line)
+                        progress?(Double(index + 1) / Double(lines.count))
+                    }
+                }
+                guard let uploaded = try await self.entries(temporary).first,
+                      uploaded.size == data.count else {
+                    throw MirageError.io("The uploaded file size does not match the source")
+                }
+                try await self.checkedUploadCommand("mv \(Self.quote(temporary)) \(Self.quote(path))")
+            } catch {
+                try? await self.checkedUploadCommand("rm \(Self.quote(temporary))")
+                throw error
             }
         }
     }

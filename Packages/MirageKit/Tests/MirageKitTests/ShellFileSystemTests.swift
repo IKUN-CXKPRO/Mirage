@@ -48,3 +48,36 @@ import Testing
     #expect(entries[0].size == 42)
     #expect(entries[1].isDirectory)
 }
+
+@MainActor @Test(arguments: [1, 2, 4, 6, 16])
+func binaryUploadsRespectShellArgumentLimit(limit: Int) {
+    let lines = ShellFileSystem.printfLines(Data(repeating: 0, count: 64),
+                                           target: "/data/file.elf", maxArguments: limit)
+    #expect(!lines.isEmpty)
+    for (index, line) in lines.enumerated() {
+        let tokens = line.split(separator: " ")
+        #expect(tokens.count <= limit + 3)
+        #expect(tokens[tokens.count - 2] == (index == 0 ? ">" : ">>"))
+        #expect(line.utf8.count < 160)
+    }
+    #expect(lines.joined().components(separatedBy: "\\x00").count - 1 == 64)
+}
+
+@MainActor @Test func binaryDownloadsRemoveSplitPromptSuffix() {
+    let payload = Data((0...255).map(UInt8.init))
+    for learned in ["ap> ", "ap> \u{1b}[K"] {
+        for actual in ["ap> ", "ap> \u{1b}[K"] {
+            #expect(ShellFileSystem.removingPrompt(from: payload + Data(actual.utf8),
+                                                  prompt: Data(learned.utf8)) == payload)
+        }
+    }
+}
+
+@MainActor @Test(arguments: [1, 2])
+func binaryUploadsUseProbedEscapeSyntax(backslashes: Int) {
+    let line = ShellFileSystem.printfLines(Data([0, 127, 255]), target: "/data/test",
+                                          escapeBackslashes: backslashes).joined()
+    for hex in ["00", "7f", "ff"] {
+        #expect(line.contains(String(repeating: "\\", count: backslashes) + "x" + hex))
+    }
+}
