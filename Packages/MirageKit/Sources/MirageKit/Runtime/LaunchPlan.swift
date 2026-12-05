@@ -205,9 +205,12 @@ public struct LaunchPlan: Sendable {
 
     // Guest watchdogs must measure guest CPU time, excluding the host cost of
     // software rendering and storage. Wall-clock TCG can otherwise time out
-    // best1700's miwear initialization before its worker finishes.
+    // miwear initialization before its worker finishes.
     static func clockArguments(profile: DeviceProfile, extraArguments: [String]) -> [String] {
-        guard profile.chip == "best1700",
+        if profile.id == "o62lte", extraArguments.contains(where: { $0 == "-accel" || $0.hasPrefix("-accel=") }) {
+            return []
+        }
+        guard profile.chip == "best1700" || profile.id == "o62lte",
               !extraArguments.contains(where: { $0 == "-icount" || $0.hasPrefix("-icount=") }) else {
             return []
         }
