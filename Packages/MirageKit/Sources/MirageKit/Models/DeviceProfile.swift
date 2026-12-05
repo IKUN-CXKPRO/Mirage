@@ -284,6 +284,29 @@ public extension DeviceProfile {
         notes: "Panel 336x480, Zinitix touch, SPI NAND (resource romfs + /data). No physical buttons.",
         builtin: true)
 
+    /// Xiaomi Watch S4 eSIM, BEST1600; legacy 3.202.79 firmware layout.
+    /// The CP owns /misc on its 4 MiB NOR; AP resources use eMMC GPT.
+    static let o62lte = DeviceProfile(
+        id: "o62lte", name: "Xiaomi Watch S4 eSIM", family: .watch,
+        chip: "best1600", qemuBoard: "o62lte",
+        productPrefixes: ["mijia.watch.o62lte"],
+        screen: .init(width: 466, height: 466, shape: .circle),
+        buttons: [],
+        storage: .init(
+            mainNOR: false, sensorNORSize: 0x400000,
+            emmc: .init(sizeGiB: 4,
+                        romfs: ["vendor", "system", "app", "misc", "i18n", "font",
+                                "watchface", "quickapp", "cp", "audio"],
+                        blank: [.init(name: "nv", mib: 32), .init(name: "data", mib: 1024),
+                                .init(name: "userlog", mib: 64)]),
+            factory: .init(flash: .sensorNOR, offset: 0x3BF000, blockSize: 4096,
+                           blockCount: 64, ioSize: 256, diskVersion: 0x00020000)),
+        consoleUART: 0,
+        defaults: .init(didPrefix: "1600", psnPrefix: "QEMU1600"),
+        accent: "#F2A65A",
+        notes: "Experimental BEST1600 bootstrap. CP, audio DSP, modem and interactive system boot are not yet verified.",
+        builtin: true)
+
     /// Xiaomi Watch S5: board "q63" (best1700, Cortex-M55 + TEE, cp and sensor cores).
     static let q63 = DeviceProfile(
         id: "q63",
@@ -517,5 +540,5 @@ public extension DeviceProfile {
         notes: "Panel 432x514 (rm690c0 driver), CST9317 touch on I2C5, SPI NAND (resource romfs + /data).",
         builtin: true)
 
-    static let builtins: [DeviceProfile] = [.p67, .q63, .p62, .r62, .q66, .n66, .o66, .n67, .p65, .q65]
+    static let builtins: [DeviceProfile] = [.p67, .o62lte, .q63, .p62, .r62, .q66, .n66, .o66, .n67, .p65, .q65]
 }
