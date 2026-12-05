@@ -87,7 +87,7 @@ func p62FirmwareSelectsItsOwnProfile(product: String) async throws {
     #expect(layout.runAddr(of: 0x76F81) == 0x10236F81)
 }
 
-@Test(arguments: [16, 28]) func shellBuiltinSupportsNuttXEntrySizes(entrySize: Int) throws {
+@Test(arguments: [16, 24, 28]) func shellBuiltinSupportsNuttXEntrySizes(entrySize: Int) throws {
     var image = Data(repeating: 0, count: 0x2000)
     func word(_ value: UInt32, at offset: Int) {
         var value = value.littleEndian

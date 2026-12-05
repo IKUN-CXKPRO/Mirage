@@ -82,9 +82,10 @@ public enum NSHInjector {
                     && (d[s + 8] | d[s + 9] | d[s + 10]) != 0
             }
             var out: [(Int, Int, Int)] = []
-            // Newer NuttX builds append metadata to builtin_s (28 bytes).
+            // NuttX builds append metadata to builtin_s (24 bytes in
+            // o62lte 3.202.79, 28 bytes in newer firmware).
             // Name, priority, stack size and main keep their first 16 bytes.
-            for stride in [16, 28] {
+            for stride in [16, 24, 28] {
                 var s = 0
                 while s + stride * 8 <= d.count {
                     if !tops.contains(d[s + 15]) || d[s + 11] != 0 {
