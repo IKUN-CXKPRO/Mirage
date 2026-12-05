@@ -84,7 +84,12 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             assert command('readl 0x50188060') & 0x7f == 0x50
             command('writel 0x5018019c 1')
             assert command('readl 0x5018019c') == 3
-            print('PASS: PMU keys/paging/IRQs, quad JEDEC sampling and PSRAM status')
+            command('writel 0x501c01c0 0x200000')
+            command('writel 0x501c0224 1')
+            command('clock_step 20000000')
+            status = command('readl 0x501c01c4')
+            assert status & 0x80200000 == 0x80200000, hex(status)
+            print('PASS: PMU keys/IRQs, NOR sampling, PSRAM and LCDC completion')
     finally:
         process.terminate()
         process.communicate(timeout=10)
