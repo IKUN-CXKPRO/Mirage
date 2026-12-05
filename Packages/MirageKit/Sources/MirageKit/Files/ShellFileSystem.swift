@@ -12,6 +12,7 @@ public final class ShellFileSystem: GuestFileSystem {
     private let session: DeviceSession
     private let unstatable: Set<String>
     private var prompt: Data?
+    private var listingHasOwners: Bool?
     private var queue: Task<Void, Never> = Task {}
 
     public nonisolated var isReadOnly: Bool { false }
@@ -160,7 +161,35 @@ public final class ShellFileSystem: GuestFileSystem {
 
     // MARK: Listing
 
-    private static let lsLine = try! NSRegularExpression(pattern: "^\\s*([-dlcbps][-rwxsStT]{9})\\s+(\\d+)\\s+(.+)$")
+    private static let lsLine = try! NSRegularExpression(pattern: #"^\s*([-dlcbps][-rwxsStT]{9})\s+(\d+)\s+(.+)$"#)
+    private static let lsOwnerLine = try! NSRegularExpression(pattern: #"^\s*([-dlcbps][-rwxsStT]{9})\s+\d+\s+\d+\s+(\d+)\s+(.+)$"#)
+
+    // NuttX can include UID/GID before size. Detect it using /dev's known
+    // root entry so filenames starting with numbers and spaces stay intact.
+    static func listingHasOwners(_ rootListing: String) -> Bool {
+        let deviceLine = try! NSRegularExpression(pattern:
+            #"(?m)^\s*d[-rwxsStT]{9}\s+\d+\s+\d+\s+\d+\s+(?:/)?dev/\r?$"#)
+        return deviceLine.firstMatch(in: rootListing,
+                                    range: NSRange(rootListing.startIndex..., in: rootListing)) != nil
+    }
+
+    static func parseListing(_ output: String, path: String, hasOwners: Bool) -> [GuestEntry] {
+        let pattern = hasOwners ? lsOwnerLine : lsLine
+        return output.split(separator: "\n").compactMap { line in
+            let s = String(line).trimmingCharacters(in: .newlines)
+            guard let match = pattern.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+                  let modeRange = Range(match.range(at: 1), in: s),
+                  let sizeRange = Range(match.range(at: 2), in: s),
+                  let nameRange = Range(match.range(at: 3), in: s) else { return nil }
+            var name = String(s[nameRange])
+            let mode = String(s[modeRange])
+            let isDirectory = mode.hasPrefix("d") || name.hasSuffix("/")
+            if name.hasSuffix("/") { name.removeLast() }
+            return GuestEntry(name: GuestPath.name(name),
+                              path: name.hasPrefix("/") ? name : GuestPath.join(path, name),
+                              isDirectory: isDirectory, size: Int64(s[sizeRange]) ?? 0, mode: mode)
+        }
+    }
 
     private func entries(_ path: String) async throws -> [GuestEntry] {
         if unstatable.contains(path) {
@@ -174,20 +203,11 @@ public final class ShellFileSystem: GuestFileSystem {
             }
         }
         let out = try await text("ls -l \(Self.quote(path))")
-        var result: [GuestEntry] = []
-        for line in out.split(separator: "\n") {
-            let s = String(line)
-            guard let m = Self.lsLine.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
-                  let modeR = Range(m.range(at: 1), in: s), let sizeR = Range(m.range(at: 2), in: s),
-                  let nameR = Range(m.range(at: 3), in: s) else { continue }
-            var name = String(s[nameR])
-            let mode = String(s[modeR])
-            let isDir = mode.hasPrefix("d") || name.hasSuffix("/")
-            if name.hasSuffix("/") { name.removeLast() }
-            result.append(GuestEntry(name: GuestPath.name(name), path: name.hasPrefix("/") ? name : GuestPath.join(path, name),
-                                     isDirectory: isDir, size: Int64(s[sizeR]) ?? 0, mode: mode))
+        if listingHasOwners == nil {
+            let rootListing = path == "/" ? out : try await text("ls -l \"/\"")
+            listingHasOwners = Self.listingHasOwners(rootListing)
         }
-        return result
+        return Self.parseListing(out, path: path, hasOwners: listingHasOwners == true)
     }
 
     public func list(_ path: String) async throws -> [GuestEntry] {
