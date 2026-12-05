@@ -15,7 +15,7 @@ qemu = sys.argv[2] if len(sys.argv) > 2 else 'External/qemu-miwear/build/qemu-sy
 with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
     endpoint = directory + '/qtest'
     process = subprocess.Popen([
-        qemu, '-M', 'miwear,profile=o62lte', '-kernel', sys.argv[1], '-accel', 'qtest',
+        qemu, '-M', 'miwear,profile=o62lte,battery-level=37', '-kernel', sys.argv[1], '-accel', 'qtest',
         '-display', 'none', '-serial', 'null', '-monitor', 'none',
         '-qtest', 'unix:' + endpoint + ',server=on,wait=off',
     ], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -46,6 +46,24 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             def select(page):
                 transaction(0, 0xa000 | page << 4)
 
+            def gauge_read(register, count=1):
+                controller = 0x58004000  # sensor I2C0
+                command(f'writel {controller + 4:#x} 0x64')
+                command(f'writel {controller + 0x6c:#x} 1')
+                command(f'writel {controller + 0x10:#x} {register:#x}')
+                result = []
+                for index in range(count):
+                    flags = 0x100 | (0x400 if index == 0 else 0)
+                    flags |= 0x200 if index == count - 1 else 0
+                    command(f'writel {controller + 0x10:#x} {flags:#x}')
+                    result.append(command(f'readl {controller + 0x10:#x}'))
+                return result
+
+            assert gauge_read(0) == [0xa0]
+            assert gauge_read(4, 2) == [37, 0]
+            voltage = (3500 + 9 * 37) * 16 // 5
+            assert gauge_read(2, 2) == [voltage >> 8, voltage & 255]
+            assert gauge_read(0xa6) == [100]
             assert transaction(0) == 0x1861
             select(1)
             transaction(0x47, 0x1234)  # must not alias page-zero register 47
