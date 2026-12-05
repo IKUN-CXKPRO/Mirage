@@ -100,14 +100,14 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             # Exercise each real mailbox pair in both directions. Clearing
             # a sender indication acknowledges it and raises sender done.
             for left, right, indication, rx_status, tx_status in (
-                (0x500000a0, 0x40000134, 2, (21, 13), (23, 15)),
-                (0x50000128, 0x58000098, 4, (24, 24), (28, 28)),
-                (0x40000128, 0x580000a0, 2, (21, 21), (23, 23)),
+                (0x500000a0, 0x40000134, (2, 2), (21, 13), (23, 15)),
+                (0x50000128, 0x58000098, (4, 4), (24, 24), (28, 28)),
+                (0x40000128, 0x580000a0, (4, 2), (24, 21), (28, 23)),
             ):
                 for side, (sender, receiver) in enumerate(((left, right), (right, left))):
-                    command(f'writel {sender:#x} {1 << indication:#x}')
+                    command(f'writel {sender:#x} {1 << indication[side]:#x}')
                     assert command(f'readl {receiver:#x}') & (1 << rx_status[1 - side])
-                    command(f'writel {sender + 4:#x} {1 << indication:#x}')
+                    command(f'writel {sender + 4:#x} {1 << indication[side]:#x}')
                     assert not command(f'readl {receiver:#x}') & (1 << rx_status[1 - side])
                     assert command(f'readl {sender:#x}') & (1 << tx_status[side])
                     command(f'writel {sender + 4:#x} 1')
