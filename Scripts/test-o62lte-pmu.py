@@ -68,7 +68,23 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
                 assert transaction(0x6b) == 0
                 command(f'set_irq_in /machine/ispi pmu-gpio {line} 1')
                 assert transaction(0x6b) == 0  # opposite edge is masked
-            print('PASS: PMU chip ID, paging, both buttons, edge masks and W1C')
+            # The legacy TEE reads JEDEC ID using quad sampling of two
+            # serial dies: eight FIFO bytes per ID byte, IO1 on each die.
+            command('writel 0x50190204 0xc0000')
+            command('writel 0x50190004 1')
+            command('writel 0x50190000 0x3119f')
+            samples = []
+            for _ in range(6):
+                word = command('readl 0x50190010')
+                samples.extend((word >> shift) & 255 for shift in (0, 8, 16, 24))
+            decoded = [sum(bool(samples[i * 8 + bit] & 2) << (7 - bit)
+                           for bit in range(8)) for i in range(3)]
+            assert decoded == [0xc8, 0x60, 0x17], decoded
+            assert command('readl 0x5019000c') & 8  # FIFO drained
+            assert command('readl 0x50188060') & 0x7f == 0x50
+            command('writel 0x5018019c 1')
+            assert command('readl 0x5018019c') == 3
+            print('PASS: PMU keys/paging/IRQs, quad JEDEC sampling and PSRAM status')
     finally:
         process.terminate()
         process.communicate(timeout=10)
