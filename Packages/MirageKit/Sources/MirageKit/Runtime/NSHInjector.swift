@@ -265,10 +265,23 @@ final class FirmwareLayout {
         bytes = [UInt8](try Data(contentsOf: url))
         guard bytes.count > 0x80 else { throw MirageError.invalid("\(url.lastPathComponent) is too small") }
         let mapped = UInt32(bytes[0x64]) | UInt32(bytes[0x65]) << 8 | UInt32(bytes[0x66]) << 16 | UInt32(bytes[0x67]) << 24
-        xip = (mapped & ~1) &- 0x14
+        let legacy = bytes[4...7].elementsEqual([0, 0, 4, 0])
+        if legacy {
+            let data = Data(bytes)
+            guard let boot = data.range(of: Data("CHIP=best1600\n".utf8)) else {
+                throw MirageError.invalid("Unsupported legacy firmware")
+            }
+            let ptr = UInt32(bytes[12]) | UInt32(bytes[13]) << 8 | UInt32(bytes[14]) << 16 | UInt32(bytes[15]) << 24
+            let off = boot.lowerBound > 0 && data[boot.lowerBound - 1] == 10
+                ? boot.lowerBound - 1 : boot.lowerBound
+            xip = ptr &- UInt32(off)
+        } else {
+            xip = (mapped & ~1) &- 0x14
+        }
         var cfg: [String: UInt32] = [:]
         let data = Data(bytes)
         for key in ["FLASH_BASE", "FLASH_NC_BASE", "OTA_CODE_OFFSET"] {
+            if legacy && key == "FLASH_NC_BASE" { cfg[key] = 0x28000000; continue }
             guard let r = data.range(of: Data((key + "=").utf8)) else {
                 throw MirageError.invalid("\(key) missing from the boot info")
             }
@@ -278,7 +291,7 @@ final class FirmwareLayout {
             cfg[key] = s.hasPrefix("0x") ? UInt32(s.dropFirst(2), radix: 16) : UInt32(s)
         }
         let ota = cfg["OTA_CODE_OFFSET"] ?? 0
-        let cached = (cfg["FLASH_BASE"] ?? 0) &+ ota
+        let cached = legacy ? xip : (cfg["FLASH_BASE"] ?? 0) &+ ota
         aliases = [xip, cached, (cfg["FLASH_NC_BASE"] ?? 0) &+ ota]
         for o in stride(from: 0, to: min(0x4000, bytes.count - 12), by: 4) {
             let lma = u32(at: o), vma = u32(at: o + 4), end = u32(at: o + 8)
