@@ -91,6 +91,12 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             assert status & 0x80200000 == 0x80200000, hex(status)
             command('writel 0x20608000 0x12345678')
             assert command('readl 0x00608000') == 0x12345678
+            command('writel 0x50000098 0xc0')  # secure/nonsecure doorbells
+            assert command('readl 0x50000098') == 0xc0
+            command('writel 0x5000009c 0x80')
+            assert command('readl 0x50000098') == 0x40
+            command('writel 0x5000009c 0x40')
+            assert command('readl 0x50000098') == 0
             # Exercise each real mailbox pair in both directions. Clearing
             # a sender indication acknowledges it and raises sender done.
             for left, right, indication, rx_status, tx_status in (
