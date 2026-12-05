@@ -28,14 +28,29 @@ enum ExFATFormatter {
         let bitmapLength = (clusters + 7) / 8
         let bitmapClusters = (bitmapLength + clusterSize - 1) / clusterSize
 
-        // Complete, uncompressed BMP table. Surrogates and multi-character
-        // upper-case expansions preserve their original code unit.
-        var upcase = Data(count: 65536 * 2)
+        // Complete BMP mapping. Compress identity runs after the mandatory
+        // first 128 entries; the guest's fsckexfat expects the compact form.
+        // Surrogates and multi-character expansions preserve the code unit.
+        var mappings = [UInt16](repeating: 0, count: 65536)
         for c in 0...65535 {
             let upper = UnicodeScalar(c).map { Array(String($0).uppercased().utf16) } ?? []
-            upcase.putLE16(upper.count == 1 ? upper[0] : UInt16(c), at: c * 2)
+            mappings[c] = upper.count == 1 ? upper[0] : UInt16(c)
         }
-        let upcaseClusters = upcase.count / clusterSize
+        var upcase = Data()
+        func append(_ value: UInt16) { upcase.append(UInt8(value & 255)); upcase.append(UInt8(value >> 8)) }
+        var c = 0
+        while c < mappings.count {
+            var end = c
+            if c >= 128 {
+                while end < mappings.count && mappings[end] == UInt16(end) && end - c < 65535 { end += 1 }
+            }
+            if end - c >= 2 {
+                append(0xFFFF); append(UInt16(end - c)); c = end
+            } else {
+                append(mappings[c]); c += 1
+            }
+        }
+        let upcaseClusters = (upcase.count + clusterSize - 1) / clusterSize
         let upcaseFirst = 2 + bitmapClusters
         let root = upcaseFirst + upcaseClusters
         let used = bitmapClusters + upcaseClusters + 1
