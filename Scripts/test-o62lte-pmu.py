@@ -68,6 +68,13 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
                 assert transaction(0x6b) == 0
                 command(f'set_irq_in /machine/ispi pmu-gpio {line} 1')
                 assert transaction(0x6b) == 0  # opposite edge is masked
+            # MCU LPU wake reports 26 MHz / PLL ready after automatic switching.
+            # STATUS26/PLL are hardware outputs, independent of written bits.
+            for control, expected in ((0, 0), (0x1000, 0x5000),
+                                      (0x2000, 0xa000), (0x3000, 0xf000),
+                                      (0xc000, 0)):
+                command(f'writel 0x5000008c {control:#x}')
+                assert command('readl 0x5000008c') == expected
             # The legacy TEE reads JEDEC ID using quad sampling of two
             # serial dies: eight FIFO bytes per ID byte, IO1 on each die.
             command('writel 0x50190204 0xc0000')
