@@ -46,6 +46,18 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             def select(page):
                 transaction(0, 0xa000 | page << 4)
 
+            # UART RX remains asserted after ICR until the FIFO is drained.
+            command('writel 0x5000b02c 0x70')  # FIFO, eight-bit words
+            command('writel 0x5000b030 0x381')  # enabled RX/TX and loopback
+            command('writel 0x5000b038 0x10')
+            for byte in range(16):
+                command(f'writel 0x5000b000 {byte}')
+            command('writel 0x5000b044 0x10')
+            assert command('readl 0x5000b040') & 0x10
+            for byte in range(16):
+                assert command('readl 0x5000b000') == byte
+            assert not command('readl 0x5000b040') & 0x10
+
             def gauge_read(register, count=1):
                 controller = 0x58004000  # sensor I2C0
                 command(f'writel {controller + 4:#x} 0x64')
