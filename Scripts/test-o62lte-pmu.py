@@ -89,7 +89,24 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             command('clock_step 20000000')
             status = command('readl 0x501c01c4')
             assert status & 0x80200000 == 0x80200000, hex(status)
-            print('PASS: PMU keys/IRQs, NOR sampling, PSRAM and LCDC completion')
+            command('writel 0x20608000 0x12345678')
+            assert command('readl 0x00608000') == 0x12345678
+            # Exercise each real mailbox pair in both directions. Clearing
+            # a sender indication acknowledges it and raises sender done.
+            for left, right, indication, rx_status, tx_status in (
+                (0x500000a0, 0x40000134, 2, (21, 13), (23, 15)),
+                (0x50000128, 0x58000098, 4, (24, 24), (28, 28)),
+                (0x40000128, 0x580000a0, 2, (21, 21), (23, 23)),
+            ):
+                for side, (sender, receiver) in enumerate(((left, right), (right, left))):
+                    command(f'writel {sender:#x} {1 << indication:#x}')
+                    assert command(f'readl {receiver:#x}') & (1 << rx_status[1 - side])
+                    command(f'writel {sender + 4:#x} {1 << indication:#x}')
+                    assert not command(f'readl {receiver:#x}') & (1 << rx_status[1 - side])
+                    assert command(f'readl {sender:#x}') & (1 << tx_status[side])
+                    command(f'writel {sender + 4:#x} 1')
+                    assert not command(f'readl {sender:#x}') & (1 << tx_status[side])
+            print('PASS: PMU keys/IRQs, NOR, PSRAM, LCDC, sensor SRAM and three IPC links')
     finally:
         process.terminate()
         process.communicate(timeout=10)
