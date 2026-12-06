@@ -4,6 +4,7 @@
 Usage: python3 Scripts/test-o62lte-pmu.py /path/to/vela_ap.bin [qemu-system-arm]
 The CPU stays paused; no firmware or device storage is modified.
 """
+import json
 import pathlib
 import socket
 import subprocess
@@ -14,10 +15,13 @@ import time
 qemu = sys.argv[2] if len(sys.argv) > 2 else 'External/qemu-miwear/build/qemu-system-arm'
 with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
     endpoint = directory + '/qtest'
+    qmp_endpoint = directory + '/qmp'
     process = subprocess.Popen([
         qemu, '-M', 'miwear,profile=o62lte,battery-level=37', '-kernel', sys.argv[1], '-accel', 'qtest',
         '-display', 'none', '-serial', 'null', '-monitor', 'none',
+        '-qtest-log', '/dev/null',
         '-qtest', 'unix:' + endpoint + ',server=on,wait=off',
+        '-qmp', 'unix:' + qmp_endpoint + ',server=on,wait=off',
     ], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     try:
         for _ in range(200):
@@ -58,9 +62,29 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
                 assert command('readl 0x5000b000') == byte
             assert not command('readl 0x5000b040') & 0x10
 
-            def gauge_read(register, count=1):
+            # Sensor SPI DMA must complete, including a partial FIFO burst.
+            command('writel 0x58009000 7')
+            command('writel 0x58009004 3')  # 8-bit loopback, SSE
+            command('writel 0x58009024 3')  # RX/TX DMA requests
+            command('writel 0x58120030 1')
+            command('writel 0x20608000 0x12345678')
+            command('writel 0x58120120 0x58009008')
+            command('writel 0x58120124 0x20608100')
+            command('writel 0x5812012c 0x88000004')
+            command('writel 0x58120130 0x900d')  # P2M, source request 6
+            command('writel 0x58120100 0x20608000')
+            command('writel 0x58120104 0x58009008')
+            command('writel 0x5812010c 0x84000004')
+            command('writel 0x58120110 0x89c1')  # M2P, dest request 7
+            assert command('readl 0x20608100') == 0x12345678
+            assert command('readl 0x58120004') & 3 == 3
+            assert command('readl 0x5812001c') & 3 == 0
+            command('writel 0x58120008 3')
+            command('writel 0x58009024 0')
+
+            def gauge_read(register, count=1, address=0x64):
                 controller = 0x58004000  # sensor I2C0
-                command(f'writel {controller + 4:#x} 0x64')
+                command(f'writel {controller + 4:#x} {address:#x}')
                 command(f'writel {controller + 0x6c:#x} 1')
                 command(f'writel {controller + 0x10:#x} {register:#x}')
                 result = []
@@ -76,6 +100,52 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             voltage = (3500 + 9 * 37) * 16 // 5
             assert gauge_read(2, 2) == [voltage >> 8, voltage & 255]
             assert gauge_read(0xa6) == [100]
+            def charger_write(register, value):
+                command('writel 0x58004004 0x68')
+                command(f'writel 0x58004010 {register:#x}')
+                command(f'writel 0x58004010 {0x200 | value:#x}')
+
+            assert gauge_read(0x42, address=0x68) == [0xe7]
+            charger_write(0x16, 1)
+            with socket.socket(socket.AF_UNIX) as qmp:
+                qmp.settimeout(5)
+                qmp.connect(qmp_endpoint)
+                messages = qmp.makefile('rwb', buffering=0)
+                messages.readline()
+
+                def execute(name, arguments=None):
+                    request = {'execute': name}
+                    if arguments is not None:
+                        request['arguments'] = arguments
+                    messages.write((json.dumps(request) + '\n').encode())
+                    while True:
+                        response = json.loads(messages.readline())
+                        if 'error' in response:
+                            raise RuntimeError(response)
+                        if 'return' in response:
+                            return response['return']
+
+                execute('qmp_capabilities')
+                for level, plugged, expected in ((37, False, 0), (37, True, 4),
+                                                  (100, True, 1), (100, False, 0)):
+                    execute('qom-set', {'path': '/machine', 'property': 'battery-level', 'value': level})
+                    execute('qom-set', {'path': '/machine', 'property': 'battery-charging', 'value': plugged})
+                    assert gauge_read(4) == [level]
+                    assert gauge_read(3, address=0x68) == [expected]
+                    select(1)
+                    assert bool(transaction(0x48) & (1 << 12)) == (not plugged)
+                execute('qom-set', {'path': '/machine', 'property': 'battery-charging', 'value': True})
+                charger_write(0x15, 8)
+                assert gauge_read(3, address=0x68) == [0]
+                charger_write(0x15, 0)
+                assert gauge_read(3, address=0x68) == [1]
+                charger_write(0x12, 1)
+                assert gauge_read(0x12, address=0x68) == [0]
+                assert gauge_read(0x16, address=0x68) == [0]
+            select(0)
+            # SENS and AP share one physical PMU register file.
+            command('writel 0x5800b008 0x4000000')
+            assert (command('readl 0x5800b008') >> 2) & 0xffff == 0x1861
             assert transaction(0) == 0x1861
             select(1)
             transaction(0x47, 0x1234)  # must not alias page-zero register 47
@@ -150,7 +220,7 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
                     assert command(f'readl {sender:#x}') & (1 << tx_status[side])
                     command(f'writel {sender + 4:#x} 1')
                     assert not command(f'readl {sender:#x}') & (1 << tx_status[side])
-            print('PASS: PMU keys/IRQs, NOR, PSRAM, LCDC, sensor SRAM and three IPC links')
+            print('PASS: battery/charger, UART, PMU keys/IRQs, NOR, PSRAM, LCDC and IPC')
     finally:
         process.terminate()
         process.communicate(timeout=10)
