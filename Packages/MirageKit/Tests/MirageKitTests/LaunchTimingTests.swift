@@ -1,7 +1,7 @@
 import Testing
 @testable import MirageKit
 
-@Test(arguments: [DeviceProfile.q63, .p62, .r62, .r63])
+@Test(arguments: [DeviceProfile.q63, .q64, .p62, .r62, .r63])
 func watchBootUsesGuestInstructionTime(profile: DeviceProfile) {
     #expect(LaunchPlan.clockArguments(profile: profile, extraArguments: []) ==
             ["-icount", "ips=130000000,align=on,sleep=on,exact-io=off"])

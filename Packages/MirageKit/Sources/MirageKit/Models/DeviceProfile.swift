@@ -403,6 +403,21 @@ public extension DeviceProfile {
         notes: "480x480 round AMOLED (RM690F0), Hynitron CST9217 touch, SN220TU NFC, eMMC (GPT), 4 MiB sensor NOR.",
         builtin: true)
 
+    /// The Q64 CN OTA has a rectangular panel and no store image.
+    static let q64: DeviceProfile = {
+        var profile = q63
+        profile.id = "q64"
+        profile.name = "Xiaomi Watch Q64"
+        profile.qemuBoard = "q64"
+        profile.productPrefixes = ["miwear.watch.q64cn"]
+        profile.screen = .init(width: 408, height: 480, shape: .roundedRect)
+        profile.storage.factory.offset = 0x400000
+        profile.storage.emmc?.romfs.removeAll { $0 == "store" }
+        profile.defaults.sku = "M2625W1"
+        profile.notes = "4.100.019 国内版，408×480 矩形屏，8 MiB 传感器 NOR。"
+        return profile
+    }()
+
     /// r63 5.100.017 has its own panel geometry and BTH partition table.
     static let r63: DeviceProfile = {
         var profile = r62
@@ -566,5 +581,5 @@ public extension DeviceProfile {
         notes: "Panel 432x514 (rm690c0 driver), CST9317 touch on I2C5, SPI NAND (resource romfs + /data).",
         builtin: true)
 
-    static let builtins: [DeviceProfile] = [.p67, .o62lte, .q63, .p62, .r62, .r63, .q66, .n66, .o66, .n67, .p65, .q65]
+    static let builtins: [DeviceProfile] = [.p67, .o62lte, .q63, .q64, .p62, .r62, .r63, .q66, .n66, .o66, .n67, .p65, .q65]
 }
