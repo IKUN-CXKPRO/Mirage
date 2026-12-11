@@ -407,7 +407,7 @@ public extension DeviceProfile {
     static let q64: DeviceProfile = {
         var profile = q63
         profile.id = "q64"
-        profile.name = "Xiaomi Watch Q64"
+        profile.name = "Xiaomi Watch Fit"
         profile.qemuBoard = "q64"
         profile.productPrefixes = ["miwear.watch.q64cn"]
         profile.screen = .init(width: 408, height: 480, shape: .roundedRect)

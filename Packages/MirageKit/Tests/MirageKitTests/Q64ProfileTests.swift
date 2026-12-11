@@ -5,6 +5,7 @@ import Testing
     let profiles = DeviceProfile.builtins.filter { $0.runs(product: "miwear.watch.q64cn") }
     #expect(profiles.map(\.qemuBoard) == ["q64"])
     let profile = try #require(profiles.first)
+    #expect(profile.name == "Xiaomi Watch Fit")
     #expect(profile.name == ProductCatalog.name(of: "miwear.watch.q64cn"))
     #expect(profile.screen.width == 408 && profile.screen.height == 480)
     #expect(profile.screen.shape == .roundedRect)
