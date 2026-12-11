@@ -17,5 +17,8 @@ func s641FirmwareSelectsItsBoard(product: String) {
     #expect(profile.storage.factory.size == 0x40000)
     let emmc = try #require(profile.storage.emmc)
     #expect(emmc.romfs.contains("factory"))
+    let identity = FactoryIdentity.generate(for: profile)
+    try identity.validate()
+    #expect(identity.serial.hasPrefix("70284/"))
     #expect(profile.defaults.sku == "M2530W1")
 }

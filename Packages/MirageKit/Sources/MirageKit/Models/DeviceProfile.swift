@@ -414,6 +414,8 @@ public extension DeviceProfile {
         profile.storage.sensorNORSize = 0x80_0000
         profile.storage.factory.offset = 0x4000 * 256
         profile.storage.emmc?.romfs.append("factory")
+        // The r63 watchface partition maps this serial prefix to an included dial.
+        profile.defaults.psnPrefix = "70284/"
         profile.defaults.sku = "M2530W1"
         profile.notes = "5.100.017 初步适配，466×466 圆屏，8 MiB 传感器 NOR。"
         return profile
