@@ -403,6 +403,22 @@ public extension DeviceProfile {
         notes: "480x480 round AMOLED (RM690F0), Hynitron CST9217 touch, SN220TU NFC, eMMC (GPT), 4 MiB sensor NOR.",
         builtin: true)
 
+    /// r63 5.100.017 has its own panel geometry and BTH partition table.
+    static let r63: DeviceProfile = {
+        var profile = r62
+        profile.id = "r63"
+        profile.name = "Xiaomi Watch S6 41mm"
+        profile.qemuBoard = "r63"
+        profile.productPrefixes = ["miwear.watch.r63"]
+        profile.screen = .init(width: 466, height: 466, shape: .circle)
+        profile.storage.sensorNORSize = 0x80_0000
+        profile.storage.factory.offset = 0x4000 * 256
+        profile.storage.emmc?.romfs.append("factory")
+        profile.defaults.sku = "M2530W1"
+        profile.notes = "5.100.017 初步适配，466×466 圆屏，8 MiB 传感器 NOR。"
+        return profile
+    }()
+
     /// Xiaomi Smart Band 11: board "q66" (best1503), 212x520 panel.
     static let q66 = DeviceProfile(
         id: "q66",
@@ -548,5 +564,5 @@ public extension DeviceProfile {
         notes: "Panel 432x514 (rm690c0 driver), CST9317 touch on I2C5, SPI NAND (resource romfs + /data).",
         builtin: true)
 
-    static let builtins: [DeviceProfile] = [.p67, .o62lte, .q63, .p62, .r62, .q66, .n66, .o66, .n67, .p65, .q65]
+    static let builtins: [DeviceProfile] = [.p67, .o62lte, .q63, .p62, .r62, .r63, .q66, .n66, .o66, .n67, .p65, .q65]
 }
