@@ -122,9 +122,10 @@ public struct DeviceProfile: Codable, Identifiable, Hashable, Sendable {
 /// Where a device keeps its persistent state, and what the factory line
 /// would have written there.
 public struct StorageLayout: Codable, Hashable, Sendable {
-    /// Boot NOR backing file (`-M flash-image=`). Its size is the firmware's
-    /// FLASH_SIZE; the AP firmware is installed into it on every boot.
+    /// Boot NOR backing file (`-M flash-image=`).
     public var mainNOR: Bool
+    /// Physical capacity when FLASH_SIZE only describes the AP partition.
+    public var mainNORSize: Int?
     /// Sensor hub NOR backing file (`-M sensor-nor=`), in bytes.
     public var sensorNORSize: Int?
     public var nand: NANDSpec?
@@ -132,9 +133,10 @@ public struct StorageLayout: Codable, Hashable, Sendable {
     /// littlefs partition that holds /factory.prop.
     public var factory: FactoryPartition
 
-    public init(mainNOR: Bool, sensorNORSize: Int? = nil, nand: NANDSpec? = nil,
+    public init(mainNOR: Bool, mainNORSize: Int? = nil, sensorNORSize: Int? = nil, nand: NANDSpec? = nil,
                 emmc: EMMCSpec? = nil, factory: FactoryPartition) {
         self.mainNOR = mainNOR
+        self.mainNORSize = mainNORSize
         self.sensorNORSize = sensorNORSize
         self.nand = nand
         self.emmc = emmc
@@ -300,7 +302,7 @@ public extension DeviceProfile {
             .init(id: "down", title: "Side Button", qcode: "pgdn", placement: .rightLower, symbol: "button.horizontal.top.press"),
         ],
         storage: .init(
-            mainNOR: true, sensorNORSize: 0x400000,
+            mainNOR: true, mainNORSize: 0x1000000, sensorNORSize: 0x400000,
             emmc: .init(sizeGiB: 4,
                         romfs: ["vendor", "system", "app", "misc", "i18n", "font",
                                 "watchface", "quickapp", "cp", "audio"],

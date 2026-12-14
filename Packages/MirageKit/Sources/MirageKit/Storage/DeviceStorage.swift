@@ -75,7 +75,7 @@ public struct DeviceStorage: Sendable {
         if profile.storage.mainNOR {
             progress?(0, "Creating boot NOR")
             let info = try FirmwareImageInfo.read(apImage: fwDir.appendingPathComponent("vela_ap.bin"))
-            try ImageBuilder.createErasedNOR(at: paths.nor, size: info.flashSize ?? 0x100_0000)
+            try ImageBuilder.createErasedNOR(at: paths.nor, size: profile.storage.mainNORSize ?? info.flashSize ?? 0x100_0000)
         }
         if let size = profile.storage.sensorNORSize {
             progress?(0, "Creating sensor NOR")

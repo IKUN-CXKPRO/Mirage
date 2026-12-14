@@ -81,3 +81,34 @@ import Testing
     #expect(layout.offset(of: 0x281c1010) == 0x1010)
     #expect(layout.offset(of: 0x2c1c1010) == 0x1010)
 }
+
+@Test func o62lteLegacyLaunchAddsOnlyMissingBootNOR() async throws {
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let source = tmp.appendingPathComponent("firmware")
+    try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+    try Data("CHIP=best1600\nro.build.version=3.202.79\nmijia.watch.o62lte\0".utf8)
+        .write(to: source.appendingPathComponent("vela_ap.bin"))
+    let library = try MirageLibrary(root: tmp.appendingPathComponent("Library"))
+    let firmware = try await FirmwareImporter(library: library).importPackage(at: source)
+    let device = try library.makeDevice(firmware: firmware)
+    let paths = library.paths(for: device)
+    try FileManager.default.createDirectory(at: paths.root, withIntermediateDirectories: true)
+    func launch() throws -> LaunchPlan {
+        try LaunchPlan.make(device: device, profile: .o62lte, firmware: firmware,
+                            library: library, qemu: tmp.appendingPathComponent("qemu"))
+    }
+    let marker = Data([0x12, 0x34])
+    try marker.write(to: paths.sensorNOR)
+    #expect(throws: MirageError.self) { try launch() }
+    #expect(!FileManager.default.fileExists(atPath: paths.nor.path))
+    try marker.write(to: paths.emmc)
+    let plan = try launch()
+    #expect(plan.arguments.contains { $0.contains("flash-image=\(paths.nor.path)") })
+    #expect(try Data(contentsOf: paths.nor) == Data(repeating: 0xff, count: 16 << 20))
+    try marker.write(to: paths.nor)
+    _ = try launch()
+    for url in [paths.nor, paths.sensorNOR, paths.emmc] {
+        #expect(try Data(contentsOf: url) == marker)
+    }
+}

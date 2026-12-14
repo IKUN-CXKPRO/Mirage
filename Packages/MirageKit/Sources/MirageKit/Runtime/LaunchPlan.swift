@@ -134,7 +134,20 @@ public struct LaunchPlan: Sendable {
         }
         var machine = "miwear,profile=\(profile.qemuBoard)"
         let storage = DeviceStorage(library: library)
-        for img in storage.images(of: device, profile: profile) where !img.exists {
+        let missing = storage.images(of: device, profile: profile).filter { !$0.exists }
+        // Older S4 eSIM devices kept the AP NOR in RAM. Only add this image
+        // when both persistent disks are present. Never reprovision user data.
+        if profile.id == DeviceProfile.o62lte.id, missing.map(\.role) == [.mainNOR],
+           let size = profile.storage.mainNORSize {
+            let temp = paths.nor.appendingPathExtension(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: temp) }
+            try ImageBuilder.createErasedNOR(at: temp, size: size)
+            do {
+                try FileManager.default.moveItem(at: temp, to: paths.nor)
+            } catch CocoaError.fileWriteFileExists {
+                // Another launcher completed the migration first.
+            }
+        } else if let img = missing.first {
             throw MirageError.notFound("\(img.role.title) image is missing; rebuild the device's storage")
         }
         if profile.storage.mainNOR { machine += ",flash-image=\(escape(paths.nor.path))" }
