@@ -51,3 +51,25 @@ private let missingObject = "ERR [58] ca_comsst:comsst_data_read:97: TEEC_Invoke
     display.receive(replay, startedAt: Date(), replay: true)
     #expect(result == replay)
 }
+
+@MainActor @Test func s4InterleavedBootReadsKeepIndependentOpenFailure() {
+    var result = Data()
+    let display = S4BootConsole { result.append($0) }
+    let now = Date()
+    let read = missingObject.replacingOccurrences(of: "ca_comsst:comsst_data_read", with: "ca_triad:triad_load_did")
+    let nested = String(read.dropLast(9)) + read
+    let failure = "open failed: Error 1\r\n"
+    let interrupted = read.replacingOccurrences(of: "TEEC_", with: "TEE" + failure + "C_")
+    for byte in (nested + interrupted).utf8 {
+        display.receive(Data([byte]), startedAt: now)
+    }
+    display.flush()
+    let text = String(decoding: result, as: UTF8.self)
+    #expect(text.components(separatedBy: "0xffff0008").count == 2)
+    #expect(text.hasSuffix(failure))
+    result.removeAll()
+    let unknown = interrupted.replacingOccurrences(of: "0xffff0008", with: "0xffff0001")
+    display.receive(Data(unknown.utf8), startedAt: now)
+    display.flush()
+    #expect(result == Data(unknown.utf8))
+}
