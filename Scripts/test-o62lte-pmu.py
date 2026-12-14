@@ -192,6 +192,27 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
             assert command('readl 0x50188060') & 0x7f == 0x50
             command('writel 0x5018019c 1')
             assert command('readl 0x5018019c') == 3
+            # VGLite STATE + DATA + END, clipping a 32-bit fill at the
+            # right edge of a padded surface. Leave both guards untouched.
+            buf, target = 0x38010000, 0x38020000
+            for ctrl, fmt, color, expected in (
+                (0x10000101, 0x102, 0xff332211, 0xff112233),  # opaque over
+                (0x10000004, 0x103, 0x80332211, 0x80112233),  # replace
+                (0x10000004, 0x123, 0xff332211, 0xff332211),  # swizzled
+                (0x10000101, 0x103, 0x00000000, 0x12345678),  # transparent
+            ):
+                words = [0x30010a00, ctrl, 0x30010a02, color,
+                         0x30040a10, fmt, target, 24, 0x00020005, 0,
+                         0x40000001, 0, 1, 0x00020008, 0, 0]
+                for i, word in enumerate(words):
+                    command(f'writel {buf + 4 * i:#x} {word:#x}')
+                for i in range(12):
+                    command(f'writel {target + 4 * i:#x} 0x12345678')
+                command(f'writel 0x501e0500 {buf:#x}')
+                command(f'writel 0x501e0504 {len(words) // 2}')
+                assert command('readl 0x501e0010') & 1
+                pixels = [command(f'readl {target + 4 * i:#x}') for i in range(12)]
+                assert pixels == ([0x12345678] + [expected] * 4 + [0x12345678]) * 2, pixels
             command('writel 0x501c01c0 0x200000')
             command('writel 0x501c0224 1')
             command('clock_step 20000000')
@@ -220,7 +241,7 @@ with tempfile.TemporaryDirectory(prefix='o62lte-pmu-') as directory:
                     assert command(f'readl {sender:#x}') & (1 << tx_status[side])
                     command(f'writel {sender + 4:#x} 1')
                     assert not command(f'readl {sender:#x}') & (1 << tx_status[side])
-            print('PASS: battery/charger, UART, PMU keys/IRQs, NOR, PSRAM, LCDC and IPC')
+            print('PASS: battery/charger, UART, PMU keys/IRQs, NOR, PSRAM, VGLite, LCDC and IPC')
     finally:
         process.terminate()
         process.communicate(timeout=10)
