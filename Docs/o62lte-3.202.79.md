@@ -76,6 +76,24 @@ Mirage 在正常关机时保存 `nor.img`。旧设备首次启动时只补齐缺
 终端显示 1 条摘要。完整记录可查看设备的 `Logs/console.log`。
 NSH 和文件管理继续使用原始串口数据。
 
+## SysPatch 跨核调用
+
+SysPatch 的 cp_glass 模块会从 CP 线程触发桌面模糊刷新。原版 LVGL 在
+LV_EVENT_COVER_CHECK 期间重复调用 lv_obj_invalidate_area，而固件的
+_lv_inv_area 会直接断言 rendering_in_progress。实机的显示任务时序不会
+触发这个重入窗口，QEMU 的确定性调度会稳定复现。
+
+QEMU 只对 SHA-256 为
+19c3b196413213acdb4d9fab7d902fcf5e3bae0f4dc17759d6368981c98c0703 的
+原始 AP 固件安装一个私有 XIP 兼容跳板。它只合并全屏、正在渲染、由
+notify_event 进入的重复刷新请求，其他局部区域、其他事件和原始断言路径
+保持不变。原始 NOR 映像和可加载的 SysPatch 文件不会被修改。
+
+隔离设备加载 cp_glass 后，连续 4 轮表冠、侧键、通知页和返回操作共 28 次
+按键，CP uptime 从 98 秒增长到 125 秒，没有出现 _assert、Hard Fault 或
+Secure Fault。独立回归脚本为 Scripts/test-o62lte-redraw.py，覆盖正常刷新、
+重复覆盖请求以及 6 类不应被忽略的断言条件。
+
 ## 卡顿修复与测量
 
 - 三个核的 SysTick 使用 16384 Hz 参考时钟，避免将约 1 ms 的重载值接到 208 MHz。
