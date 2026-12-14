@@ -300,7 +300,7 @@ public extension DeviceProfile {
             .init(id: "down", title: "Side Button", qcode: "pgdn", placement: .rightLower, symbol: "button.horizontal.top.press"),
         ],
         storage: .init(
-            mainNOR: false, sensorNORSize: 0x400000,
+            mainNOR: true, sensorNORSize: 0x400000,
             emmc: .init(sizeGiB: 4,
                         romfs: ["vendor", "system", "app", "misc", "i18n", "font",
                                 "watchface", "quickapp", "cp", "audio"],
