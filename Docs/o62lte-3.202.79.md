@@ -47,7 +47,7 @@ Mirage 将这些文件写入 GPT 分区；`cp/audio` 是核镜像，并非 romfs
 - 24 字节 NuttX builtin 条目已支持；NSH 注入成功，`ps`、`ls /dev`、`ls /nv`、`ls /data` 可执行。
 - CP 能进入 NuttX、启动任务，读取 `/misc` 中的工厂及持久属性。
 - QEMU MMIO 检查覆盖 GPIO RAW 状态的 INTEN 门控、DCS `0A/0F` 响应及 SDHCI 能力寄存器。
-- MirageKit 49 项测试通过；QEMU 和 macOS App Debug 构建通过。
+- MirageKit 50 项测试通过；QEMU 和 macOS App Debug 构建通过。
 
 ## 启动与交互
 
@@ -71,7 +71,9 @@ Mirage 在正常关机时保存 `nor.img`。旧设备首次启动时只补齐缺
 `0xffff0008`（ITEM_NOT_FOUND）。例如，出厂属性 `ro.factory.did` 能正确读出
 虚拟机的 DID，TEE 单独存放的 `triad_did` 仍可能缺失。仿真器不会生成 PIN、
 支付凭据或强制返回成功。终端将启动时已知的完整缺项提示合并为一条，
-其他错误、交错或截断的消息仍会显示。调试时可查看设备的 `Logs/console.log`。
+可还原的交错读取也会合并。无法确认的截断消息和独立的文件打开错误仍会显示。
+在一次使用 App 内置 QEMU 的冷启动中，原始串口共出现 12 次 `0xffff0008`，
+终端显示 1 条摘要。完整记录可查看设备的 `Logs/console.log`。
 NSH 和文件管理继续使用原始串口数据。
 
 ## 卡顿修复与测量
