@@ -47,7 +47,7 @@ Mirage 将这些文件写入 GPT 分区；`cp/audio` 是核镜像，并非 romfs
 - 24 字节 NuttX builtin 条目已支持；NSH 注入成功，`ps`、`ls /dev`、`ls /nv`、`ls /data` 可执行。
 - CP 能进入 NuttX、启动任务，读取 `/misc` 中的工厂及持久属性。
 - QEMU MMIO 检查覆盖 GPIO RAW 状态的 INTEN 门控、DCS `0A/0F` 响应及 SDHCI 能力寄存器。
-- MirageKit 37 项测试通过；QEMU 和 macOS App Debug 构建通过。
+- MirageKit 49 项测试通过；QEMU 和 macOS App Debug 构建通过。
 
 ## 启动与交互
 
@@ -59,6 +59,20 @@ GPIO TE、DSI 状态读回和 CST9217 metadata 已按该版本固件配置。
 隔离 Library 中的全新设备已完成中文教程、显示原厂表盘。完成教程后重启，
 可唤醒表盘并继续操作。表冠可以唤醒和打开应用列表，下键可以打开控制中心。
 界面存在正常的超时熄屏行为。
+
+## TEE 存储与启动提示
+
+这个版本的 AP 镜像头给出的 `FLASH_SIZE=0xDCE000` 仅覆盖 AP 区域。
+板上 AP NOR 为 16 MiB，TEE 将 `/sst` 挂载在偏移 `0xF8E000` 的 littlefs 上。
+Mirage 在正常关机时保存 `nor.img`。旧设备首次启动时只补齐缺失的 AP NOR，
+保留已有的 eMMC、CP NOR 和用户数据，无需重建存储。
+
+实测重启后能看到 `/data/sst_bak`，但 TEE 查询尚未写入的对象仍会返回
+`0xffff0008`（ITEM_NOT_FOUND）。例如，出厂属性 `ro.factory.did` 能正确读出
+虚拟机的 DID，TEE 单独存放的 `triad_did` 仍可能缺失。仿真器不会生成 PIN、
+支付凭据或强制返回成功。终端将启动时已知的完整缺项提示合并为一条，
+其他错误、交错或截断的消息仍会显示。调试时可查看设备的 `Logs/console.log`。
+NSH 和文件管理继续使用原始串口数据。
 
 ## 卡顿修复与测量
 
@@ -77,7 +91,25 @@ GPIO TE、DSI 状态读回和 CST9217 metadata 已按该版本固件配置。
 这些数值来自 QEMU 的 `bes_lcdc_frame` 和 `vsi_vglite_stats`，
 实际帧率会随宿主负载和页面变化。
 
-GPIO/PMU/NOR/PSRAM/LCDC/三组邮箱的回归脚本为
+S4 eSIM 的应用列表持续重绘 32 位纯色背景。VGLite 对完全覆盖的替换填充和
+不透明源覆盖填充每行只打包一次颜色，部分覆盖和半透明叠加保持逐像素处理。
+BES LCDC 在面板完成更新后通知显示端，避免 VNC 等到下一次轮询才处理画面。
+没有修改固件时钟、TE 频率或面板传输时间。
+
+在同一台已完成引导的隔离设备上，通过 QMP 在应用列表连续上下滑动 12 次，
+同时用 Raw BGRA VNC 客户端接收增量帧。两轮测试各约 6.8 秒，结果如下。
+
+| 指标 | 优化前 | 优化后 |
+| --- | ---: | ---: |
+| LCDC 提交帧/秒 | 48.8–51.3 | 50.8–51.9 |
+| VNC 收到帧/秒 | 27.6–29.6 | 36.0–37.1 |
+| VNC 帧间隔中位数 | 44.7–45.6 ms | 20.4–20.7 ms |
+| VGLite 提交耗时 P95 | 237–254 µs | 193–194 µs |
+
+VNC 收帧数据不代表 macOS 窗口合成后的实际帧率。另用 MirageKit 的
+`VNCClient` 直接发送触摸事件并接收画面，实测约 42–46 帧/秒。
+
+GPIO/PMU/NOR/PSRAM/VGLite/LCDC/三组邮箱的回归脚本为
 `Scripts/test-o62lte-pmu.py`。eMMC 回归脚本为
 `Scripts/test-emmc-multiblock.py`，覆盖 CMD23 / STOP、跨块 ADMA 描述符、
 64 KiB 描述符以及磁盘内容读写比对。
