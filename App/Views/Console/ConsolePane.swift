@@ -119,7 +119,7 @@ final class TerminalController: NSObject, ObservableObject, TerminalViewDelegate
         view.terminalDelegate = self
         self.session = session
         clear()
-        token = session.observeConsole { [weak self] data in
+        token = session.observeTerminal { [weak self] data in
             self?.activeView?.feed(byteArray: ArraySlice([UInt8](data)))
         }
     }

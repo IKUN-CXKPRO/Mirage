@@ -92,6 +92,18 @@ public final class DeviceSession {
         return id
     }
 
+    /// For terminal views only. Protocol consumers must use observeConsole.
+    @discardableResult
+    public func observeTerminal(_ handler: @escaping (Data) -> Void) -> UUID {
+        guard device?.profileID == DeviceProfile.o62lte.id else { return observeConsole(handler) }
+        let display = S4BootConsole(emit: handler)
+        let token = observeConsole(replay: false) { [weak self] data in
+            display.receive(data, startedAt: self?.startedAt)
+        }
+        display.receive(consoleHistory.data, startedAt: startedAt, replay: true)
+        return token
+    }
+
     @discardableResult
     public func observeFrames(_ handler: @escaping (VNCClient.Frame) -> Void) -> UUID {
         let id = UUID()

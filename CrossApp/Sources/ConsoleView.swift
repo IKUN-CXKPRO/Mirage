@@ -155,7 +155,7 @@ struct ShellView: View {
         .task(id: session.deviceID) {
             let buffer = ConsoleBuffer()
             buffer.text = output
-            let token = session.observeConsole { data in MainActor.assumeIsolated { buffer.append(data) } }
+            let token = session.observeTerminal { data in MainActor.assumeIsolated { buffer.append(data) } }
             while !Task.isCancelled {
                 if buffer.changed {
                     buffer.changed = false
